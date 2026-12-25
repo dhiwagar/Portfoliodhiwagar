@@ -1,0 +1,73 @@
+name: Build and Deploy Portfolio to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build static bundle and verify portfolio assets
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp -r *.html assets fonts .nojekyll _site/
+
+          # Verify core entrypoints and local assets
+          for req in \
+            "_site/index.html" \
+            "_site/dhiwagar-portfolio.html" \
+            "_site/ember-and-bun.html" \
+            "_site/bakery-tour.html" \
+            "_site/coconut-water.html" \
+            "_site/dubai-flying-taxi.html" \
+            "_site/medical.html" \
+            "_site/peanut-pasta.html" \
+            "_site/streetwear-drop-landing.html" \
+            "_site/waffle-layer-scroll.html" \
+            "_site/laptop-portfolio.html" \
+            "_site/assets/dhiwagar/plate.png" \
+            "_site/assets/dhiwagar/cut.png" \
+            "_site/assets/dhiwagar/badge.png" \
+            "_site/assets/dhiwagar/caseplate.png" \
+            "_site/assets/dhiwagar/avatar.jpg" \
+            "_site/assets/dhiwagar/proj_bear360.jpg" \
+            "_site/assets/dhiwagar/proj_cookisa.jpg" \
+            "_site/assets/dhiwagar/proj_upcab.jpg"; do
+            test -s "$req" || { echo "Missing or empty build asset: $req"; exit 1; }
+          done
+          echo "Static site bundle built and verified successfully."
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
