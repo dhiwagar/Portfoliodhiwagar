@@ -33,11 +33,58 @@ a{color:inherit}
 /* ---------- stage + scene frame (1440x810) ---------- */
 .stage{position:fixed;inset:0;overflow:hidden;background:linear-gradient(180deg,#0c3523 0%,#14503a 45%,#9fd8bf 100%)}
 .frame{position:absolute;left:0;top:0;width:1440px;height:810px;transform-origin:0 0;will-change:transform}
-.frame.glide{transition:transform var(--glide,1.1s) cubic-bezier(.65,0,.35,1)}
 .layer{position:absolute;left:0;width:1440px;height:956.25px;display:block;user-select:none;pointer-events:none}
-.plate{top:-73.125px;z-index:1;transform-origin:68% 58%}
-.cut{top:-73.125px;z-index:4;transform-origin:68% 58%;filter:drop-shadow(0 18px 40px rgba(0,0,0,.22))}
-.caseplate{top:-105.47px;opacity:0;z-index:7}
+.plate{top:-73.125px;z-index:1;transform-origin:68% 58%;will-change:transform,opacity}
+.cut{top:-73.125px;z-index:4;transform-origin:68% 58%;filter:drop-shadow(0 18px 40px rgba(0,0,0,.22));will-change:transform,opacity}
+.case-scene{position:absolute;inset:0;z-index:7;opacity:0;pointer-events:none;will-change:transform,opacity;transform-origin:50% 54%}
+.caseplate-bg{top:-105.47px;z-index:1}
+.caseplate-base{top:-105.47px;z-index:8}
+
+/* ---------- 3D foldable MacBook lid assembly ---------- */
+.lid-wrap{
+  position:absolute;left:253.1px;top:79.4px;width:933.8px;height:641.3px;
+  z-index:9;perspective:3200px;perspective-origin:50% -18%;pointer-events:none;
+}
+.lid-3d{
+  position:relative;width:100%;height:100%;
+  transform-origin:50% 100%;transform-style:preserve-3d;will-change:transform;
+}
+.lid-front{
+  position:absolute;inset:0;border-radius:20px 20px 4px 4px;
+  background:#070908;overflow:hidden;
+  box-shadow:inset 0 0 0 2px rgba(210,224,218,.28),0 0 0 1px rgba(0,0,0,.7);
+}
+.lid-cam{
+  position:absolute;left:50%;top:8px;transform:translateX(-50%);
+  width:7px;height:7px;border-radius:50%;
+  background:#151c19;border:1px solid rgba(255,255,255,.1);z-index:10;
+}
+.lid-shell{
+  position:absolute;inset:0;border-radius:22px 22px 8px 8px;pointer-events:none;opacity:0;
+  background:linear-gradient(170deg,#edf2ef 0%,#d3dcd7 35%,#b5c0ba 74%,#dde4e0 100%);
+  box-shadow:inset 0 3px 4px rgba(255,255,255,.92),inset 0 -10px 22px rgba(0,0,0,.22),0 22px 44px rgba(0,0,0,.32);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.lid-shell::before{
+  content:"";position:absolute;inset:3px;border-radius:19px 19px 6px 6px;
+  border:1px solid rgba(255,255,255,.5);pointer-events:none;
+}
+.lid-shell::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:14px;
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.32));
+}
+.lid-emblem{
+  width:88px;height:88px;border-radius:22px;
+  background:linear-gradient(145deg,#184431,#0a2016);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.22),0 10px 24px rgba(0,0,0,.18);
+  display:grid;place-items:center;
+  color:#d9f3e7;font-weight:900;font-size:26px;letter-spacing:.08em;
+}
+.lid-shadow{
+  position:absolute;left:195px;right:195px;bottom:78px;height:42px;z-index:7;
+  border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.42) 0%,rgba(0,0,0,0) 70%);
+  opacity:0;pointer-events:none;
+}
 
 /* ambient light beam accent behind wordmark */
 .ambient-glow{
@@ -104,7 +151,7 @@ a{color:inherit}
   text-shadow:0 2px 12px rgba(0,0,0,.3);
 }
 .logo:hover{transform:translateX(-50%) scale(1.04)}
-body.is-case .logo{opacity:1}
+body.is-case .logo,body.is-closed .logo{opacity:1}
 
 .hint{
   position:absolute;left:50%;bottom:calc(var(--n)*22);transform:translateX(-50%);
@@ -119,17 +166,17 @@ body.is-case .logo{opacity:1}
 .hint i{display:block;width:calc(var(--n)*2);height:calc(var(--n)*18);background:rgba(255,255,255,.3);position:relative;overflow:hidden;border-radius:2px}
 .hint i::after{content:"";position:absolute;left:0;top:-45%;width:100%;height:45%;background:#fff;animation:drip 1.5s cubic-bezier(.6,0,.4,1) infinite}
 @keyframes drip{to{top:100%}}
-body.is-case .hint,body.busy .hint{visibility:hidden}
+body.is-case .hint,body.is-closed .hint{opacity:0;pointer-events:none}
 
 /* ---------- case UI (around laptop) ---------- */
-.case{position:absolute;inset:0;pointer-events:none}
+.case{position:absolute;inset:0;pointer-events:none;opacity:0;will-change:opacity}
 .ticket{
   position:absolute;right:calc(var(--n)*20);top:calc(var(--n)*74);
   width:calc(var(--n)*324);min-height:calc(var(--n)*168);
   background:#fff;color:var(--ink);border-radius:calc(var(--n)*4);
   box-shadow:0 calc(var(--n)*20) calc(var(--n)*44) rgba(0,0,0,.32);
   padding:calc(var(--n)*22) calc(var(--n)*28) calc(var(--n)*16) calc(var(--n)*34);
-  transform-origin:50% 0;opacity:0;
+  transform-origin:50% 0;will-change:transform,opacity;
 }
 .ticket .hole{position:absolute;width:calc(var(--n)*18);height:calc(var(--n)*18);border-radius:50%;background:var(--green-800);box-shadow:inset 0 calc(var(--n)*2) calc(var(--n)*3) rgba(0,0,0,.38)}
 .ticket .h1{left:calc(var(--n)*10);top:calc(var(--n)*10)}.ticket .h2{right:calc(var(--n)*10);top:calc(var(--n)*10)}
@@ -138,7 +185,7 @@ body.is-case .hint,body.busy .hint{visibility:hidden}
 .ticket .rows{margin-top:calc(var(--n)*8)}
 .ticket .rows div{text-align:right;font-weight:800;font-size:calc(var(--n)*11);letter-spacing:.04em;padding:calc(var(--n)*4.5) 0 calc(var(--n)*3.5);border-bottom:1.5px dotted #2a2a2a}
 
-.desc{position:absolute;left:calc(var(--n)*28);top:calc(var(--n)*280);width:calc(var(--n)*218)}
+.desc{position:absolute;left:calc(var(--n)*28);top:calc(var(--n)*280);width:calc(var(--n)*218);will-change:transform,opacity}
 .desc .k{font-weight:800;font-size:calc(var(--n)*16);letter-spacing:-.01em;color:var(--mint)}
 .desc p{margin-top:calc(var(--n)*12);font-size:calc(var(--n)*14.5);line-height:1.42;font-weight:500;color:rgba(255,255,255,.94);text-shadow:0 1px 10px rgba(0,0,0,.2)}
 .desc .num{margin-top:calc(var(--n)*18);font-size:calc(var(--n)*12);letter-spacing:.18em;font-weight:800;color:rgba(255,255,255,.72)}
@@ -151,12 +198,12 @@ body.is-case .hint,body.busy .hint{visibility:hidden}
   transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s;
 }
 .desc .case-cta:hover{background:var(--mint);transform:translateY(calc(var(--n)*-2))}
-.desc > *{opacity:0}
 
 .nav-case{
   position:absolute;bottom:calc(var(--n)*132);display:flex;flex-direction:column;
-  align-items:center;gap:calc(var(--n)*8);pointer-events:auto;opacity:0;transition:opacity .3s;
+  align-items:center;gap:calc(var(--n)*8);pointer-events:none;
 }
+body.is-case .nav-case{pointer-events:auto}
 .nav-case .c{
   width:calc(var(--n)*50);height:calc(var(--n)*50);border-radius:50%;
   display:grid;place-items:center;border:1.6px solid rgba(255,255,255,.9);
@@ -170,18 +217,17 @@ body.is-case .hint,body.busy .hint{visibility:hidden}
 .nav-case.next:hover .c{background:var(--mint)}
 .nav-case.prev{left:calc(var(--n)*74)}
 .nav-case.next{right:calc(var(--n)*74)}
-body.is-case .nav-case{opacity:1}
 body.is-case .nav-case.dim{opacity:.68}
 
 /* quick project pill switcher bottom center in case mode */
 .proj-dots{
-  position:absolute;left:50%;bottom:calc(var(--n)*14);transform:translateX(-50%) translateY(calc(var(--n)*16));
+  position:absolute;left:50%;bottom:calc(var(--n)*14);transform:translateX(-50%);
   display:flex;gap:calc(var(--n)*6);padding:calc(var(--n)*5);border-radius:999px;
   background:rgba(7,31,21,.66);backdrop-filter:blur(10px);
   border:1px solid rgba(255,255,255,.16);
-  pointer-events:none;opacity:0;transition:opacity .4s,transform .4s cubic-bezier(.2,.8,.2,1);
+  pointer-events:none;
 }
-body.is-case .proj-dots{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+body.is-case .proj-dots{pointer-events:auto}
 .p-dot{
   padding:calc(var(--n)*6) calc(var(--n)*13);border-radius:999px;
   font-size:calc(var(--n)*11.5);font-weight:700;letter-spacing:.02em;
@@ -190,19 +236,48 @@ body.is-case .proj-dots{opacity:1;pointer-events:auto;transform:translateX(-50%)
 .p-dot:hover{color:#fff;background:rgba(255,255,255,.1)}
 .p-dot.active{background:#fff;color:var(--ink)}
 
-/* ---------- laptop screen container (894.4 x 604.7 inside frame) ---------- */
+/* ---------- laptop screen container inside folding lid ---------- */
 .screen{
-  position:absolute;left:272.8px;top:102.7px;width:894.4px;height:604.7px;
-  z-index:8;overflow:hidden;border-radius:4px;background:#071711;opacity:0;
+  position:absolute;left:19.7px;top:23.3px;width:894.4px;height:604.7px;
+  z-index:2;overflow:hidden;border-radius:4px;background:#071711;
 }
 .screen::after{
   content:"";position:absolute;inset:0;
   background:linear-gradient(118deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 36%,rgba(255,255,255,.03) 100%);
   pointer-events:none;z-index:5;
 }
-.screen .flash{position:absolute;inset:0;background:#e6fff3;opacity:0;z-index:6;pointer-events:none}
-.screen-hit{position:absolute;left:272.8px;top:102.7px;width:894.4px;height:604.7px;z-index:9;display:none;cursor:pointer}
+.screen-hit{position:absolute;left:272.8px;top:102.7px;width:894.4px;height:604.7px;z-index:10;display:none;cursor:pointer}
 body.is-case .screen-hit{display:block}
+
+/* outro card shown above closed laptop at end of scroll */
+.outro{
+  position:absolute;left:50%;top:calc(var(--n)*120);transform:translateX(-50%) translateY(24px);
+  width:min(calc(var(--n)*620),92vw);padding:calc(var(--n)*28) calc(var(--n)*32);
+  border-radius:calc(var(--n)*22);text-align:center;
+  background:rgba(7,26,18,.78);backdrop-filter:blur(14px);
+  border:1px solid rgba(159,216,191,.28);box-shadow:0 32px 72px rgba(0,0,0,.42);
+  opacity:0;pointer-events:none;will-change:transform,opacity;
+}
+body.is-closed .outro{pointer-events:auto}
+.outro-kicker{
+  display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
+  background:rgba(126,240,189,.14);color:var(--mint-bright);
+  font-size:calc(var(--n)*11);font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+}
+.outro h3{
+  margin-top:calc(var(--n)*12);font-family:"Anton",Impact,sans-serif;font-weight:400;
+  font-size:calc(var(--n)*46);line-height:1.02;letter-spacing:.01em;color:#fff;
+}
+.outro p{margin-top:calc(var(--n)*10);font-size:calc(var(--n)*15);line-height:1.48;color:rgba(255,255,255,.86)}
+.outro-actions{margin-top:calc(var(--n)*20);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--n)*10)}
+.o-btn{
+  padding:calc(var(--n)*10) calc(var(--n)*18);border-radius:999px;
+  font-size:calc(var(--n)*13);font-weight:800;letter-spacing:.02em;
+  background:#fff;color:var(--ink);transition:transform .2s,background .2s;
+}
+.o-btn:hover{background:var(--mint);transform:translateY(-2px)}
+.o-btn.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.26)}
+.o-btn.ghost:hover{background:rgba(255,255,255,.2)}
 
 /* individual slides inside laptop screen */
 .slide{
@@ -473,31 +548,20 @@ body.is-case .screen-hit{display:block}
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* ---------- dive flash overlay ---------- */
-.dive-veil{
-  position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;
-  background:radial-gradient(circle at 58% 58%,rgba(195,255,228,.9),rgba(11,47,32,.65) 55%,rgba(7,31,21,.95) 100%);
-}
-
-/* mobile copies */
-.m-only{display:none}
-.js .pre{opacity:0}
-
 /* ---------- responsive edge fades ---------- */
 @property --mt{syntax:"<length>";inherits:true;initial-value:190px}
 @property --m0{syntax:"<length>";inherits:true;initial-value:0px}
 @property --mb{syntax:"<length>";inherits:true;initial-value:0px}
 @property --ms{syntax:"<length>";inherits:true;initial-value:0px}
 .frame.m-fade > .plate,.frame.d-fade > .plate{--o:73.125px;--ob:73.125px}
-.frame.m-fade > .caseplate,.frame.d-fade > .caseplate{--o:105.47px;--ob:40.78px}
-.frame.m-fade > .plate,.frame.m-fade > .caseplate,.frame.d-fade > .plate,.frame.d-fade > .caseplate{
+.frame.m-fade .caseplate-bg,.frame.d-fade .caseplate-bg{--o:105.47px;--ob:40.78px}
+.frame.m-fade > .plate,.frame.m-fade .caseplate-bg,.frame.d-fade > .plate,.frame.d-fade .caseplate-bg{
   -webkit-mask-image:linear-gradient(180deg,transparent calc(var(--o,0px) + var(--m0)),rgba(0,0,0,.35) calc(var(--o,0px) + var(--m0) + var(--mt) * .37),#000 calc(var(--o,0px) + var(--m0) + var(--mt)),#000 calc(100% - var(--ob,0px) - var(--mb)),transparent calc(100% - var(--ob,0px))),linear-gradient(90deg,transparent 0,#000 var(--ms),#000 calc(100% - var(--ms)),transparent 100%);
   -webkit-mask-composite:source-in;
   mask-image:linear-gradient(180deg,transparent calc(var(--o,0px) + var(--m0)),rgba(0,0,0,.35) calc(var(--o,0px) + var(--m0) + var(--mt) * .37),#000 calc(var(--o,0px) + var(--m0) + var(--mt)),#000 calc(100% - var(--ob,0px) - var(--mb)),transparent calc(100% - var(--ob,0px))),linear-gradient(90deg,transparent 0,#000 var(--ms),#000 calc(100% - var(--ms)),transparent 100%);
   mask-composite:intersect;
 }
-.frame.d-fade{--m0:0px;--mt:0px;--mb:0px;--ms:0px;transition:--mt 1.1s cubic-bezier(.65,0,.35,1),--mb 1.1s cubic-bezier(.65,0,.35,1),--ms 1.1s cubic-bezier(.65,0,.35,1)}
-.frame.d-fade.m-case{--mt:110px;--mb:60px;--ms:170px}
+.frame.d-fade{--m0:0px;--mt:0px;--mb:0px;--ms:0px}
 
 @media (max-width:820px){
   :root{--n:calc(100vw / 430)}
@@ -513,12 +577,15 @@ body.is-case .screen-hit{display:block}
   .m-badge{position:absolute;right:3vw;top:calc(12px + var(--n)*128 + 10vw);width:26vw;height:calc(26vw * 1030 / 582);pointer-events:none;z-index:-1}
   .m-badge .badge{position:absolute;left:0;top:0;width:582px;height:1030px;transform-origin:288px 0;scale:var(--mbs,.18);translate:calc(-288px + 13vw) 0}
   .logo{display:none}
-  body.is-case .t3,body.is-case .t4,body.is-case .t5{visibility:hidden;pointer-events:none}
+  body.is-case .t3,body.is-case .t4,body.is-case .t5,body.is-closed .t3,body.is-closed .t4,body.is-closed .t5{visibility:hidden;pointer-events:none}
   .stage{background:#0b3b2a}
   .stage::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#1b4a34 0%,#1b4a34 55%,#2f6a50 80%,#7fb79d 100%);opacity:0;transition:opacity 1.1s cubic-bezier(.65,0,.35,1)}
   .stage.m-case::before{opacity:1}
-  .frame.m-fade{--m0:0px;--mt:180px;--mb:0px;--ms:120px;transition:--m0 1.1s cubic-bezier(.65,0,.35,1),--mt 1.1s cubic-bezier(.65,0,.35,1),--mb 1.1s cubic-bezier(.65,0,.35,1)}
-  .frame.m-fade.m-case{--m0:48px;--mt:40px;--mb:70px}
+  .frame.m-fade{--m0:0px;--mt:180px;--mb:0px;--ms:120px}
+  .outro{top:88px;padding:22px 20px;border-radius:18px}
+  .outro h3{font-size:34px}
+  .outro p{font-size:13.5px}
+  .o-btn{padding:9px 15px;font-size:12px}
   .ticket{right:auto;left:50%;top:56px;bottom:auto;width:min(88vw,360px);min-height:auto;padding:20px 34px 20px 34px;margin-left:calc(min(88vw,360px) / -2)}
   .ticket h2{font-size:34px}
   .ticket .rows div{font-size:10.5px}
@@ -542,6 +609,10 @@ body.is-case .screen-hit{display:block}
   .modal-hero-upp{height:210px}
   .modal-hero-upp .upp-phones{transform:scale(.42)}
 }
+/* mobile copies */
+.m-only{display:none}
+.js .pre{opacity:0}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
@@ -575,142 +646,148 @@ body.is-case .screen-hit{display:block}
       </div>
       <div class="hit" id="badgeHit" title="About Dhiwagar K"></div>
     </div>
-    <img class="layer caseplate" id="caseplate" src="assets/dhiwagar/caseplate.png" alt="MacBook showcase on emerald studio backdrop">
-    <div class="screen-hit" id="screenHit" title="Click to view full case study"></div>
-    <div class="screen" id="screen">
-      <!-- Slide 0: Bear 360 -->
-      <div class="slide" data-idx="0">
-        <img class="shot" src="assets/dhiwagar/proj_bear360.jpg" alt="Bear 360 Multi-Industry Desktop POS Suite">
-        <div class="s-pill-float"><i class="live-dot"></i>bear360pos.com · View details →</div>
-      </div>
-      <!-- Slide 1: Cookisa AI -->
-      <div class="slide" data-idx="1">
-        <img class="shot" src="assets/dhiwagar/proj_cookisa.jpg" alt="Cookisa AI Voice-Enabled Cooking Assistant">
-        <div class="s-pill-float"><i class="live-dot"></i>Voice AI · View details →</div>
-      </div>
-      <!-- Slide 2: UP Partner App (bespoke live-animated 3D showcase) -->
-      <div class="slide" data-idx="2">
-        <div class="upp-stage">
-          <div class="upp-grid"></div>
-          <div class="upp-brand"><i>UP</i> UP PARTNER</div>
-          <div class="upp-phones">
-            <!-- Left Phone: Fleet -->
-            <div class="iphone ph-left">
-              <div class="iphone-notch"></div>
-              <div class="iphone-screen fleet-ui">
-                <h5>Fleet Overview <span class="fleet-lang">i18n</span></h5>
-                <div class="f-kpi">
-                  <div><strong>28</strong><small>Active Cars</small></div>
-                  <div><strong>142</strong><small>Trips Today</small></div>
-                </div>
-                <div class="f-item">
-                  <div class="f-av">AK</div>
-                  <div class="f-meta"><b>Arjun K.</b><span>Airport · En Route</span></div>
-                  <span class="f-dot"></span>
-                </div>
-                <div class="f-item">
-                  <div class="f-av">MR</div>
-                  <div class="f-meta"><b>Marc R.</b><span>Central · Pickup</span></div>
-                  <span class="f-dot busy"></span>
-                </div>
-                <div class="f-item">
-                  <div class="f-av">SD</div>
-                  <div class="f-meta"><b>Suresh D.</b><span>Station · Available</span></div>
-                  <span class="f-dot"></span>
-                </div>
-                <div class="f-spark">
-                  <small>Multi-Step Booking Sync</small>
-                  <svg viewBox="0 0 180 42" fill="none">
-                    <path d="M2 34 L28 24 L58 29 L88 12 L118 19 L148 8 L178 14" stroke="#7ef0bd" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M2 34 L28 24 L58 29 L88 12 L118 19 L148 8 L178 14 L178 42 L2 42 Z" fill="rgba(126,240,189,.18)"/>
-                  </svg>
-                </div>
+    <div class="case-scene" id="caseScene">
+      <img class="layer caseplate-bg" id="caseplateBg" src="assets/dhiwagar/caseplate_bg.png" alt="Emerald studio backdrop">
+      <div class="lid-shadow" id="lidShadow"></div>
+      <div class="lid-wrap" id="lidWrap">
+        <div class="lid-3d" id="lid3d">
+          <div class="lid-front" id="lidFront">
+            <div class="lid-cam"></div>
+            <div class="screen" id="screen">
+              <!-- Slide 0: Bear 360 -->
+              <div class="slide" data-idx="0">
+                <img class="shot" src="assets/dhiwagar/proj_bear360.jpg" alt="Bear 360 Multi-Industry Desktop POS Suite">
+                <div class="s-pill-float"><i class="live-dot"></i>bear360pos.com · View details →</div>
               </div>
-            </div>
-            <!-- Center Phone: Live Ride Map -->
-            <div class="iphone ph-center">
-              <div class="iphone-notch"></div>
-              <div class="iphone-screen">
-                <div class="map-box">
-                  <div class="ph-topbar">
-                    <span>LIVE RIDE · #UP-408</span>
-                    <span>● 4 MIN</span>
-                  </div>
-                  <svg viewBox="0 0 220 440" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0">
-                    <rect width="220" height="440" fill="#0d1e18"/>
-                    <!-- Stylized road grid -->
-                    <g stroke="rgba(160,215,190,.12)" stroke-width="3">
-                      <path d="M0 90 L220 60"/><path d="M0 165 L220 140"/>
-                      <path d="M0 245 L220 225"/><path d="M0 315 L220 300"/>
-                      <path d="M40 0 L68 440"/><path d="M115 0 L132 440"/><path d="M180 0 L195 440"/>
-                    </g>
-                    <g stroke="rgba(160,215,190,.07)" stroke-width="1.5">
-                      <path d="M18 0 L0 180"/><path d="M220 20 L80 260"/><path d="M20 440 L190 190"/>
-                    </g>
-                    <!-- Glowing live route -->
-                    <path d="M56 270 Q86 218 118 142 T164 82" fill="none" stroke="rgba(47,179,124,.32)" stroke-width="12" stroke-linecap="round"/>
-                    <path class="route-anim" d="M56 270 Q86 218 118 142 T164 82" fill="none" stroke="#7ef0bd" stroke-width="4" stroke-linecap="round"/>
-                    <!-- Pickup pin -->
-                    <circle cx="56" cy="270" r="7" fill="#f5a623" stroke="#0d1e18" stroke-width="2.5"/>
-                    <!-- Dropoff pin -->
-                    <circle cx="164" cy="82" r="8" fill="#fff" stroke="#2fb37c" stroke-width="3"/>
-                    <!-- Live driver beacon + pulse -->
-                    <circle class="car-pulse" cx="118" cy="142" r="10" fill="none" stroke="#7ef0bd" stroke-width="2.5"/>
-                    <circle cx="118" cy="142" r="10" fill="#7ef0bd"/>
-                    <circle cx="118" cy="142" r="4.5" fill="#071a12"/>
-                  </svg>
-                  <div class="ride-card">
-                    <div class="rc-h">
-                      <span>Driver En Route</span>
-                      <span class="rc-tag">SOCKET.IO</span>
+              <!-- Slide 1: Cookisa AI -->
+              <div class="slide" data-idx="1">
+                <img class="shot" src="assets/dhiwagar/proj_cookisa.jpg" alt="Cookisa AI Voice-Enabled Cooking Assistant">
+                <div class="s-pill-float"><i class="live-dot"></i>Voice AI · View details →</div>
+              </div>
+              <!-- Slide 2: UP Partner App (bespoke live-animated 3D showcase) -->
+              <div class="slide" data-idx="2">
+                <div class="upp-stage">
+                  <div class="upp-grid"></div>
+                  <div class="upp-brand"><i>UP</i> UP PARTNER</div>
+                  <div class="upp-phones">
+                    <!-- Left Phone: Fleet -->
+                    <div class="iphone ph-left">
+                      <div class="iphone-notch"></div>
+                      <div class="iphone-screen fleet-ui">
+                        <h5>Fleet Overview <span class="fleet-lang">i18n</span></h5>
+                        <div class="f-kpi">
+                          <div><strong>28</strong><small>Active Cars</small></div>
+                          <div><strong>142</strong><small>Trips Today</small></div>
+                        </div>
+                        <div class="f-item">
+                          <div class="f-av">AK</div>
+                          <div class="f-meta"><b>Arjun K.</b><span>Airport · En Route</span></div>
+                          <span class="f-dot"></span>
+                        </div>
+                        <div class="f-item">
+                          <div class="f-av">MR</div>
+                          <div class="f-meta"><b>Marc R.</b><span>Central · Pickup</span></div>
+                          <span class="f-dot busy"></span>
+                        </div>
+                        <div class="f-item">
+                          <div class="f-av">SD</div>
+                          <div class="f-meta"><b>Suresh D.</b><span>Station · Available</span></div>
+                          <span class="f-dot"></span>
+                        </div>
+                        <div class="f-spark">
+                          <small>Multi-Step Booking Sync</small>
+                          <svg viewBox="0 0 180 42" fill="none">
+                            <path d="M2 34 L28 24 L58 29 L88 12 L118 19 L148 8 L178 14" stroke="#7ef0bd" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M2 34 L28 24 L58 29 L88 12 L118 19 L148 8 L178 14 L178 42 L2 42 Z" fill="rgba(126,240,189,.18)"/>
+                          </svg>
+                        </div>
+                      </div>
                     </div>
-                    <div class="rc-sub">Terminal 2 → City Center · 2.4 km away</div>
-                    <div class="rc-bar"><b></b></div>
-                    <div class="rc-btn">Track Partner &amp; Notify Client</div>
+                    <!-- Center Phone: Live Ride Map -->
+                    <div class="iphone ph-center">
+                      <div class="iphone-notch"></div>
+                      <div class="iphone-screen">
+                        <div class="map-box">
+                          <div class="ph-topbar">
+                            <span>LIVE RIDE · #UP-408</span>
+                            <span>● 4 MIN</span>
+                          </div>
+                          <svg viewBox="0 0 220 440" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0">
+                            <rect width="220" height="440" fill="#0d1e18"/>
+                            <g stroke="rgba(160,215,190,.12)" stroke-width="3">
+                              <path d="M0 90 L220 60"/><path d="M0 165 L220 140"/>
+                              <path d="M0 245 L220 225"/><path d="M0 315 L220 300"/>
+                              <path d="M40 0 L68 440"/><path d="M115 0 L132 440"/><path d="M180 0 L195 440"/>
+                            </g>
+                            <g stroke="rgba(160,215,190,.07)" stroke-width="1.5">
+                              <path d="M18 0 L0 180"/><path d="M220 20 L80 260"/><path d="M20 440 L190 190"/>
+                            </g>
+                            <path d="M56 270 Q86 218 118 142 T164 82" fill="none" stroke="rgba(47,179,124,.32)" stroke-width="12" stroke-linecap="round"/>
+                            <path class="route-anim" d="M56 270 Q86 218 118 142 T164 82" fill="none" stroke="#7ef0bd" stroke-width="4" stroke-linecap="round"/>
+                            <circle cx="56" cy="270" r="7" fill="#f5a623" stroke="#0d1e18" stroke-width="2.5"/>
+                            <circle cx="164" cy="82" r="8" fill="#fff" stroke="#2fb37c" stroke-width="3"/>
+                            <circle class="car-pulse" cx="118" cy="142" r="10" fill="none" stroke="#7ef0bd" stroke-width="2.5"/>
+                            <circle cx="118" cy="142" r="10" fill="#7ef0bd"/>
+                            <circle cx="118" cy="142" r="4.5" fill="#071a12"/>
+                          </svg>
+                          <div class="ride-card">
+                            <div class="rc-h">
+                              <span>Driver En Route</span>
+                              <span class="rc-tag">SOCKET.IO</span>
+                            </div>
+                            <div class="rc-sub">Terminal 2 → City Center · 2.4 km away</div>
+                            <div class="rc-bar"><b></b></div>
+                            <div class="rc-btn">Track Partner &amp; Notify Client</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <!-- Right Phone: Adyen QR Pay -->
+                    <div class="iphone ph-right">
+                      <div class="iphone-notch"></div>
+                      <div class="iphone-screen pay-ui">
+                        <div class="pay-logo">ADYEN PAY</div>
+                        <div class="pay-amt">€48.50</div>
+                        <div class="pay-sub">Client Payment Link &amp; QR</div>
+                        <div class="qr-box">
+                          <div class="qr-scan"></div>
+                          <svg viewBox="0 0 100 100" fill="#0b1913" width="100%" height="100%">
+                            <rect x="4" y="4" width="26" height="26" rx="4"/><rect x="9" y="9" width="16" height="16" rx="2" fill="#fff"/><rect x="13" y="13" width="8" height="8" rx="1"/>
+                            <rect x="70" y="4" width="26" height="26" rx="4"/><rect x="75" y="9" width="16" height="16" rx="2" fill="#fff"/><rect x="79" y="13" width="8" height="8" rx="1"/>
+                            <rect x="4" y="70" width="26" height="26" rx="4"/><rect x="9" y="75" width="16" height="16" rx="2" fill="#fff"/><rect x="13" y="79" width="8" height="8" rx="1"/>
+                            <rect x="38" y="8" width="8" height="8"/><rect x="52" y="8" width="8" height="8"/><rect x="40" y="22" width="16" height="8"/>
+                            <rect x="8" y="38" width="12" height="8"/><rect x="26" y="40" width="8" height="16"/><rect x="42" y="38" width="18" height="18" rx="3" fill="#0abf53"/>
+                            <rect x="68" y="38" width="10" height="10"/><rect x="84" y="38" width="10" height="18"/><rect x="68" y="54" width="8" height="8"/>
+                            <rect x="38" y="64" width="14" height="8"/><rect x="58" y="68" width="8" height="12"/><rect x="72" y="72" width="22" height="8"/>
+                            <rect x="38" y="80" width="8" height="14"/><rect x="52" y="86" width="16" height="8"/><rect x="76" y="84" width="12" height="10"/>
+                          </svg>
+                        </div>
+                        <div class="pay-pill"><span>Partner-Direct Pay</span><span>→</span></div>
+                        <div class="pay-pill light"><span>Share Link</span><span>JWT</span></div>
+                        <div class="pay-ok">✓ Encrypted · Ready to Scan</div>
+                      </div>
+                    </div>
                   </div>
+                  <div class="s-pill-float"><i class="live-dot"></i>Socket.IO · Adyen QR · View details →</div>
                 </div>
               </div>
-            </div>
-            <!-- Right Phone: Adyen QR Pay -->
-            <div class="iphone ph-right">
-              <div class="iphone-notch"></div>
-              <div class="iphone-screen pay-ui">
-                <div class="pay-logo">ADYEN PAY</div>
-                <div class="pay-amt">€48.50</div>
-                <div class="pay-sub">Client Payment Link &amp; QR</div>
-                <div class="qr-box">
-                  <div class="qr-scan"></div>
-                  <svg viewBox="0 0 100 100" fill="#0b1913" width="100%" height="100%">
-                    <rect x="4" y="4" width="26" height="26" rx="4"/><rect x="9" y="9" width="16" height="16" rx="2" fill="#fff"/><rect x="13" y="13" width="8" height="8" rx="1"/>
-                    <rect x="70" y="4" width="26" height="26" rx="4"/><rect x="75" y="9" width="16" height="16" rx="2" fill="#fff"/><rect x="79" y="13" width="8" height="8" rx="1"/>
-                    <rect x="4" y="70" width="26" height="26" rx="4"/><rect x="9" y="75" width="16" height="16" rx="2" fill="#fff"/><rect x="13" y="79" width="8" height="8" rx="1"/>
-                    <rect x="38" y="8" width="8" height="8"/><rect x="52" y="8" width="8" height="8"/><rect x="40" y="22" width="16" height="8"/>
-                    <rect x="8" y="38" width="12" height="8"/><rect x="26" y="40" width="8" height="16"/><rect x="42" y="38" width="18" height="18" rx="3" fill="#0abf53"/>
-                    <rect x="68" y="38" width="10" height="10"/><rect x="84" y="38" width="10" height="18"/><rect x="68" y="54" width="8" height="8"/>
-                    <rect x="38" y="64" width="14" height="8"/><rect x="58" y="68" width="8" height="12"/><rect x="72" y="72" width="22" height="8"/>
-                    <rect x="38" y="80" width="8" height="14"/><rect x="52" y="86" width="16" height="8"/><rect x="76" y="84" width="12" height="10"/>
-                  </svg>
-                </div>
-                <div class="pay-pill"><span>Partner-Direct Pay</span><span>→</span></div>
-                <div class="pay-pill light"><span>Share Link</span><span>JWT</span></div>
-                <div class="pay-ok">✓ Encrypted · Ready to Scan</div>
+              <!-- Slide 3: UP Cab / UP Driver Admin -->
+              <div class="slide" data-idx="3">
+                <img class="shot" src="assets/dhiwagar/proj_upcab.jpg" alt="UP Cab / UP Driver Web Admin Dashboard">
+                <div class="s-pill-float"><i class="live-dot"></i>Live Heatmaps · Stripe · View details →</div>
               </div>
             </div>
           </div>
-          <div class="s-pill-float"><i class="live-dot"></i>Socket.IO · Adyen QR · View details →</div>
+          <div class="lid-shell" id="lidShell">
+            <div class="lid-emblem">DK</div>
+          </div>
         </div>
       </div>
-      <!-- Slide 3: UP Cab / UP Driver Admin -->
-      <div class="slide" data-idx="3">
-        <img class="shot" src="assets/dhiwagar/proj_upcab.jpg" alt="UP Cab / UP Driver Web Admin Dashboard">
-        <div class="s-pill-float"><i class="live-dot"></i>Live Heatmaps · Stripe · View details →</div>
-      </div>
-      <div class="flash" id="flash"></div>
+      <div class="screen-hit" id="screenHit" title="Click to view full case study"></div>
+      <img class="layer caseplate-base" id="caseplateBase" src="assets/dhiwagar/caseplate_base.png" alt="MacBook silver aluminum base">
     </div>
   </div>
 </div>
-
-<div class="dive-veil" id="diveVeil"></div>
 
 <div class="ui" id="ui">
   <svg class="m-only m-wm pre" id="mwm" viewBox="0 0 1440 240" aria-hidden="true">
@@ -748,7 +825,7 @@ body.is-case .screen-hit{display:block}
     </button>
     <button class="nav-case next" id="next" aria-label="Next project">
       <span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-      <span>next <br>project</span>
+      <span id="nextLabel">next <br>project</span>
     </button>
     <div class="proj-dots" id="projDots">
       <button class="p-dot active" data-go="0">01 Bear 360</button>
@@ -756,6 +833,18 @@ body.is-case .screen-hit{display:block}
       <button class="p-dot" data-go="2">03 UP Partner</button>
       <button class="p-dot" data-go="3">04 UP Cab Admin</button>
       <button class="p-dot" id="dotsDemosBtn" style="color:var(--mint-bright)">+ Design &amp; Arch (09)</button>
+    </div>
+  </div>
+
+  <div class="outro" id="outroUI">
+    <div class="outro-kicker">Showcase Complete · 04 / 04 Projects</div>
+    <h3>THANKS FOR EXPLORING</h3>
+    <p>Scroll up anytime to reopen the MacBook, or let’s collaborate on your next web, mobile, desktop, or AI product.</p>
+    <div class="outro-actions">
+      <button class="o-btn" id="reopenBtn">Reopen Laptop ↑</button>
+      <button class="o-btn ghost" id="backStartBtn">Back to Hero</button>
+      <button class="o-btn ghost" id="outroDemosBtn">Design &amp; Product Architecture (09)</button>
+      <button class="o-btn" id="outroDiscussBtn" style="background:var(--mint)">Discuss a Project →</button>
     </div>
   </div>
 </div>
@@ -1021,7 +1110,9 @@ const HTML_DEMOS = [
 
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
-const frame=$('frame'), screen=$('screen'), caseplate=$('caseplate'), cut=$('cut'), plate=$('plate'), body=document.body, diveVeil=$('diveVeil');
+const frame=$('frame'), stage=$('stage'), screen=$('screen'), caseScene=$('caseScene'), cut=$('cut'), plate=$('plate'), body=document.body;
+const wm=$('wm'), mwm=$('mwm'), scriptEl=$('script'), mscript=$('mscript'), badge=$('badge'), mbadge=$('mbadge');
+const caseUI=$('caseUI'), ticket=$('ticket'), desc=$('desc'), lid3d=$('lid3d'), lidShell=$('lidShell'), lidShadow=$('lidShadow'), outroUI=$('outroUI');
 const slides=[...document.querySelectorAll('#screen .slide')];
 const dots=[...document.querySelectorAll('#projDots .p-dot[data-go]')];
 
@@ -1042,10 +1133,10 @@ $('demosGrid').innerHTML = HTML_DEMOS.map((d, i) => `
 `).join('');
 
 // clone badge for mobile hero
-const mb = $('badge').cloneNode(true);
+const mb = badge.cloneNode(true);
 mb.id=''; mb.classList.remove('pre');
 mb.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
-$('mbadge').appendChild(mb);
+mbadge.appendChild(mb);
 
 /* ---------- toast ---------- */
 let toastT;
@@ -1054,102 +1145,65 @@ function toast(msg){
   clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'), 2200);
 }
 
-/* ---------- frame fitting ---------- */
-let mode='hero', idx=0, busy=false, modalOpen=false;
+/* ---------- math helpers ---------- */
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const sstep=t=>{ t=clamp(t,0,1); return t*t*(3-2*t); };
+
+/* ---------- poses & responsive sizing ---------- */
+let p=0, targetP=0, idx=0, modalOpen=false, entranceDone=false;
 const isMobile = () => innerWidth <= 820;
-function pose(m){
+
+function getPoses(){
   const W=innerWidth, H=innerHeight;
   if(!isMobile()){
     const cover=Math.max(W/1440,H/810), u=Math.min(W/1440,H/900);
-    if(m==='hero') return {s:cover, x:(W-1440*cover)/2, y:0};
+    const hero={s:cover, x:(W-1440*cover)/2, y:0};
     const top=64*u, bot=60*u, fit=(H-top-bot)/(762-79);
-    if(fit>=cover){ const s=cover; return {s, x:(W-1440*s)/2, y:Math.min(0, Math.max(H-810*s, top-79*s))}; }
-    return {s:fit, x:(W-1440*fit)/2, y:top-79*fit};
+    let cs;
+    if(fit>=cover){ cs={s:cover, x:(W-1440*cover)/2, y:Math.min(0, Math.max(H-810*cover, top-79*cover))}; }
+    else { cs={s:fit, x:(W-1440*fit)/2, y:top-79*fit}; }
+    // Closed laptop rests comfortably in the lower studio beneath the Outro panel
+    const closeScale = cs.s * 0.88;
+    const closed = {
+      s: closeScale,
+      x: (W - 1440 * closeScale) / 2,
+      y: H - 785 * closeScale - 26 * u
+    };
+    return {hero, case:cs, closed};
   }
-  if(m==='hero'){
-    const s=Math.min(W/650,(H*0.64)/810), x=W/2-790*s, y=H-790*s;
-    return {s,x,y};
-  }
-  const navH = 98;
-  const uiBottom = 56 + ($('ticket').offsetHeight||140) + 12 + Math.max(76, $('desc').offsetHeight) + 10;
-  const s=Math.min((W-24)/905, Math.max(0.2,(H-navH-uiBottom)/(762-95))), x=W/2-720*s, y=H-navH-762*s;
-  return {s,x,y};
+  const hero={s:Math.min(W/650,(H*0.64)/810), x:W/2-790*Math.min(W/650,(H*0.64)/810), y:H-790*Math.min(W/650,(H*0.64)/810)};
+  const navH=98;
+  const uiBottom=56+($('ticket').offsetHeight||140)+12+Math.max(76,$('desc').offsetHeight)+10;
+  const csS=Math.min((W-24)/905, Math.max(0.2,(H-navH-uiBottom)/(762-95)));
+  const cs={s:csS, x:W/2-720*csS, y:H-navH-762*csS};
+  const clS=Math.min((W-28)/1150, csS*0.92);
+  const closed={s:clS, x:W/2-720*clS, y:H-780*clS-46};
+  return {hero, case:cs, closed};
 }
-function place(m){
-  const p=pose(m);
-  frame.style.transform=`translate(${p.x}px,${p.y}px) scale(${p.s})`;
-  if(m==='hero') fitHero(p);
-  frame.classList.toggle('m-case', m==='case');
-  $('stage').classList.toggle('m-case', m==='case');
-  if(isMobile()){
-    const r=document.documentElement.style;
-    r.setProperty('--mbs', ($('mbadge').clientWidth/582)||.18);
-    r.setProperty('--th', $('ticket').offsetHeight+'px');
-  }
-}
-function fitHero(p){
+
+function fitHero(hp){
   if(isMobile()) return;
-  const vl=Math.max(0,-p.x/p.s), vr=Math.min(1440,(innerWidth-p.x)/p.s), pad=18/p.s;
-  const wm=$('wm'); wm.style.left=(vl+pad*.6)+'px'; wm.style.width=(vr-vl-pad*1.2)+'px';
-  const bl=Math.min(1002, vr-6/p.s-408); $('badge').style.left=bl+'px';
-  const vb=Math.min(810,(innerHeight-p.y)/p.s); $('badge').style.top=Math.min(-165, vb-56/p.s-935)+'px';
-  $('script').style.left=(vl+pad+64)+'px';
+  const vl=Math.max(0,-hp.x/hp.s), vr=Math.min(1440,(innerWidth-hp.x)/hp.s), pad=18/hp.s;
+  wm.style.left=(vl+pad*.6)+'px'; wm.style.width=(vr-vl-pad*1.2)+'px';
+  const bl=Math.min(1002, vr-6/hp.s-408); badge.style.left=bl+'px';
+  const vb=Math.min(810,(innerHeight-hp.y)/hp.s); badge.style.top=Math.min(-165, vb-56/hp.s-935)+'px';
+  scriptEl.style.left=(vl+pad+64)+'px';
 }
+
 function setUnit(){
   if(!isMobile()) document.documentElement.style.setProperty('--n', Math.min(innerWidth/1440, innerHeight/900)+'px');
   else document.documentElement.style.removeProperty('--n');
   frame.classList.toggle('m-fade', isMobile());
   frame.classList.toggle('d-fade', !isMobile());
 }
-addEventListener('resize',()=>{ setUnit(); frame.classList.remove('glide'); place(mode==='case'?'case':'hero'); });
-setUnit(); place('hero');
 
-/* ---------- entrance animation ---------- */
-const ease='cubic-bezier(.2,.8,.2,1)';
-function sway(el){
-  if(RM) return;
-  el._sway = el.animate([{transform:'rotate(-1.2deg)'},{transform:'rotate(1.2deg)'}],{duration:3200,iterations:Infinity,direction:'alternate',easing:'ease-in-out'});
-}
-function entrance(){
-  if(body.dataset.in) return; body.dataset.in=1;
-  const show=el=>el.classList.remove('pre');
-  const pre=[...document.querySelectorAll('.pre')];
-  if(mode!=='hero'){ ['navStudio','navWork','navDemos','navContacts','navDiscuss'].forEach(id=>show($(id))); return; }
-  if(RM){ pre.forEach(show); return; }
-  const anim=(el,kf,o)=>{ show(el); return el.animate(kf,Object.assign({fill:'both',easing:ease},o)); };
-  ['navStudio','navWork','navDemos','navContacts','navDiscuss'].forEach((id,i)=>anim($(id),[{opacity:0,transform:'translateY(-40px) rotate(-4deg)'},{opacity:1,transform:'none'}],{duration:680,delay:100+i*65,easing:'cubic-bezier(.3,1.45,.5,1)'}));
-  [$('wm'),$('mwm')].forEach(el=>anim(el,[{opacity:0,transform:'translateY(56px)',clipPath:'inset(100% 0 0 0)'},{opacity:1,transform:'none',clipPath:'inset(0 0 0 0)'}],{duration:1050,delay:220}));
-  [$('script'),$('mscript')].forEach(el=>anim(el,[{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0 0% 0 0)'}],{duration:880,delay:920,easing:'cubic-bezier(.5,0,.3,1)'}));
-  [$('badge'),$('mbadge')].forEach(el=>anim(el,[{opacity:0,transform:'translateY(-120%) rotate(8deg)'},{opacity:1,transform:'translateY(0) rotate(-3deg)',offset:.6},{transform:'rotate(1.6deg)',offset:.8},{opacity:1,transform:'rotate(0deg)'}],{duration:1400,delay:620}).finished.then(()=>sway(el)));
-  anim($('hint'),[{opacity:0,transform:'translateX(-50%) translateY(14px)'},{opacity:.92,transform:'translateX(-50%) translateY(0)'}],{duration:600,delay:1500});
-}
-$('badgeHit').addEventListener('pointerenter',()=>{
-  const b=$('badge'); if(RM||mode!=='hero') return;
-  b.animate([{transform:'rotate(0)'},{transform:'rotate(-5.5deg)'},{transform:'rotate(3.5deg)'},{transform:'rotate(-1.8deg)'},{transform:'rotate(0)'}],{duration:1350,easing:'ease-out',composite:'add'});
-});
-$('badgeHit').onclick=()=>openModal('aboutModal');
-
-let started=false;
-function go(){ if(started) return; started=true; requestAnimationFrame(entrance); }
-Promise.race([
-  Promise.all([document.fonts.ready, new Promise(r=>{ const i=plate; i.complete?r():i.onload=i.onerror=r; })]),
-  new Promise(r=>setTimeout(r,2200))
-]).then(go);
-setTimeout(go,3200);
-
-/* ---------- subtle hero mouse parallax (uses CSS translate so WAAPI transform stays clean) ---------- */
-let px=0, py=0;
-addEventListener('pointermove', e=>{
-  if(RM || mode!=='hero' || isMobile() || modalOpen) return;
-  px = (e.clientX / innerWidth - 0.5);
-  py = (e.clientY / innerHeight - 0.5);
-  cut.style.translate = `${px*14}px ${py*6}px`;
-  $('wm').style.translate = `${px*-16}px ${py*-5}px`;
-  $('script').style.translate = `${px*9}px ${py*4}px`;
-});
-
-/* ---------- case UI & transitions ---------- */
+/* ---------- case text updater (updates cleanly without blinking) ---------- */
+let shownIdx = -1;
 function fillCase(i){
+  if(i===shownIdx) return;
+  shownIdx=i;
+  idx=i;
   const c=CASES[i];
   $('tTitle').textContent=c.title;
   $('tR1').textContent=c.r[0];
@@ -1159,131 +1213,216 @@ function fillCase(i){
   $('dText').textContent=c.d;
   $('dNum').textContent=String(i+1).padStart(2,'0')+' / '+String(CASES.length).padStart(2,'0');
   $('prev').classList.toggle('dim', i===0);
+  $('nextLabel').innerHTML = i===CASES.length-1 ? 'close <br>laptop' : 'next <br>project';
+  $('next').setAttribute('aria-label', i===CASES.length-1 ? 'Close laptop' : 'Next project');
   dots.forEach((d,j)=>d.classList.toggle('active', j===i));
   if(isMobile()) document.documentElement.style.setProperty('--th', $('ticket').offsetHeight+'px');
 }
-function setSlideActive(i){
-  slides.forEach((s,j)=>s.classList.toggle('active', j===i));
-}
-function caseIn(i, first){
-  fillCase(i);
-  const D=RM?0:1;
-  $('ticket').animate(
-    [{opacity:0,transform:'translateY(-56px) rotate(-6deg)'},{opacity:1,transform:'translateY(6px) rotate(1.2deg)',offset:.7},{opacity:1,transform:'none'}],
-    {duration:760*D,easing:ease,fill:'both',delay:first?140*D:0}
-  );
-  [...$('desc').children].forEach((el,k)=>el.animate(
-    [{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],
-    {duration:560*D,delay:(first?220:60)*D+k*65*D,easing:ease,fill:'both'}
-  ));
-}
-function caseOut(){
-  const D=RM?0:1;
-  const a=$('ticket').animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-40px) rotate(4deg)'}],{duration:340*D,easing:'cubic-bezier(.5,0,.75,0)',fill:'both'});
-  [...$('desc').children].forEach((el,k)=>el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-10px)'}],{duration:260*D,delay:k*35*D,easing:'ease-in',fill:'both'}));
-  return a.finished;
-}
-function switchCase(dir){
-  if(busy || mode!=='case') return;
-  const ni=idx+dir;
-  if(ni<0) return toHero();
-  if(ni>=CASES.length) return swapTo(0);
-  swapTo(ni);
-}
-async function swapTo(ni){
-  if(busy || ni===idx) return;
-  busy=true; const oldS=slides[idx], newS=slides[ni];
-  const D=RM?0:1;
-  await Promise.all([
-    caseOut(),
-    oldS.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(0.96)'}],{duration:320*D,fill:'both'}).finished
-  ]);
-  oldS.classList.remove('active');
-  oldS.getAnimations().forEach(a=>a.cancel());
-  oldS.style.opacity=0;
-  idx=ni;
-  newS.classList.add('active');
-  $('flash').animate([{opacity:0},{opacity:.36},{opacity:0}],{duration:420*D});
-  newS.animate([{opacity:0,transform:'scale(1.06)'},{opacity:1,transform:'scale(1)'}],{duration:480*D,easing:ease,fill:'both'}).finished.then(()=>{
-    newS.getAnimations().forEach(a=>a.cancel());
-    newS.style.opacity=1; newS.style.transform='';
+fillCase(0);
+
+/* ---------- unified zero-blink render pipeline (p in 0..5) ---------- */
+function render(curP){
+  const poses=getPoses();
+  const diveT=clamp(curP,0,1), diveE=sstep(diveT);
+  const closeT=clamp(curP-4,0,1), closeE=sstep(closeT);
+
+  // Smooth camera frame interpolation across Hero -> Case -> Closed Laptop
+  let fs, fx, fy;
+  if(curP<=1){
+    fs=lerp(poses.hero.s, poses.case.s, diveE);
+    fx=lerp(poses.hero.x, poses.case.x, diveE);
+    fy=lerp(poses.hero.y, poses.case.y, diveE);
+  } else if(curP<=4){
+    fs=poses.case.s; fx=poses.case.x; fy=poses.case.y;
+  } else {
+    fs=lerp(poses.case.s, poses.closed.s, closeE);
+    fx=lerp(poses.case.x, poses.closed.x, closeE);
+    fy=lerp(poses.case.y, poses.closed.y, closeE);
+  }
+  frame.style.transform=`translate3d(${fx}px,${fy}px,0) scale(${fs})`;
+  if(curP<0.95) fitHero(poses.hero);
+
+  // Smooth edge-fade masks (driven directly, zero CSS transition flicker)
+  if(isMobile()){
+    const m0=lerp(0,32,diveE), mt=lerp(180,150,diveE), mb=lerp(0,90,diveE);
+    frame.style.setProperty('--m0', m0.toFixed(1)+'px');
+    frame.style.setProperty('--mt', mt.toFixed(1)+'px');
+    frame.style.setProperty('--mb', mb.toFixed(1)+'px');
+    const r=document.documentElement.style;
+    r.setProperty('--mbs', (mbadge.clientWidth/582)||.18);
+  } else {
+    const fVal=diveE*(1-closeE);
+    frame.style.setProperty('--mt', (110*diveE).toFixed(1)+'px');
+    frame.style.setProperty('--mb', (60*diveE).toFixed(1)+'px');
+    frame.style.setProperty('--ms', (170*fVal).toFixed(1)+'px');
+  }
+
+  // Body mode flags for interactive pointer targets
+  const isCaseZone = curP > 0.72 && curP < 4.35;
+  const isClosedZone = curP >= 4.45;
+  body.classList.toggle('is-case', isCaseZone);
+  body.classList.toggle('is-closed', isClosedZone);
+  stage.classList.toggle('m-case', curP > 0.45);
+
+  // 1. Hero layers (p = 0 -> 1): zoom into Dhiwagar's laptop, fade cleanly with full overlap
+  if(entranceDone){
+    const textAlpha = 1 - sstep(diveT / 0.42);
+    const textLift = -32 * sstep(diveT / 0.42);
+    [wm,mwm].forEach(el=>{ el.style.opacity=textAlpha; el.style.transform=`translate3d(0,${textLift}px,0)`; });
+    [scriptEl,mscript].forEach(el=>{ el.style.opacity=textAlpha; });
+    [badge,mbadge].forEach(el=>{ el.style.opacity=textAlpha; });
+    $('hint').style.opacity = String((1 - sstep(diveT / 0.25)) * 0.92);
+  }
+  const heroZoom = 1 + 1.35 * diveE;
+  const heroFade = 1 - sstep((diveT - 0.52) / 0.44);
+  plate.style.opacity = heroFade;
+  plate.style.transform = `scale(${heroZoom.toFixed(4)})`;
+  cut.style.opacity = heroFade;
+  cut.style.transform = `scale(${(1 + 1.48 * diveE).toFixed(4)})`;
+  plate.style.visibility = heroFade <= 0.005 ? 'hidden' : '';
+  cut.style.visibility = heroFade <= 0.005 ? 'hidden' : '';
+
+  // 2. Laptop scene cross-dissolve (starts early at p=0.22 so zero gap/blink)
+  const sceneAlpha = sstep((diveT - 0.22) / 0.56);
+  const sceneScale = lerp(1.06, 1, diveE);
+  caseScene.style.opacity = sceneAlpha;
+  caseScene.style.transform = `scale(${sceneScale.toFixed(4)})`;
+  caseScene.style.visibility = sceneAlpha <= 0.005 ? 'hidden' : '';
+
+  // 3. Continuous zero-blink project slide cross-glide inside laptop screen (p = 1..4)
+  const u = clamp(curP - 1, 0, 3);
+  const base = Math.min(2, Math.floor(u));
+  const frac = u - base;
+  const eFrac = sstep(frac);
+  slides.forEach((s, i) => {
+    if(i === base){
+      s.style.opacity = 1;
+      s.style.zIndex = 1;
+      s.style.transform = `translate3d(0,${(-frac*18).toFixed(2)}px,0) scale(${(1-frac*0.022).toFixed(4)})`;
+      s.classList.add('active');
+    } else if(i === base + 1 && frac > 0.001){
+      s.style.opacity = eFrac;
+      s.style.zIndex = 2;
+      s.style.transform = `translate3d(0,${((1-eFrac)*24).toFixed(2)}px,0) scale(${(0.985+eFrac*0.015).toFixed(4)})`;
+      s.classList.add('active');
+    } else {
+      s.style.opacity = 0;
+      s.style.zIndex = 0;
+      s.style.transform = '';
+      s.classList.remove('active');
+    }
   });
-  caseIn(ni,false);
-  setTimeout(()=>busy=false, 500*D);
+
+  // Update ticket & description gently without flashing
+  const nearest = Math.round(u);
+  fillCase(nearest);
+  const caseReveal = sstep((curP - 0.58) / 0.34) * (1 - sstep((curP - 4.02) / 0.32));
+  caseUI.style.opacity = caseReveal;
+  const midDip = 1 - 0.35 * Math.sin(Math.PI * frac);
+  const ticketLift = -8 * Math.sin(Math.PI * frac);
+  ticket.style.opacity = midDip;
+  ticket.style.transform = `translate3d(0,${ticketLift.toFixed(2)}px,0)`;
+  desc.style.opacity = midDip;
+  desc.style.transform = `translate3d(0,${(-ticketLift*0.6).toFixed(2)}px,0)`;
+
+  // 4. Last scroll end (p = 4 -> 5): screen sleeps & 3D laptop lid smoothly folds shut onto silver base!
+  const screenPower = 1 - sstep((closeT - 0.02) / 0.36);
+  screen.style.opacity = screenPower;
+
+  const fold = sstep((closeT - 0.10) / 0.86);
+  const angle = -72.5 * fold;
+  lid3d.style.transform = `translate3d(0,${(fold*8).toFixed(1)}px,0) rotateX(${angle.toFixed(2)}deg)`;
+  // Crossfade brushed aluminum lid cover smoothly as lid folds past 34%
+  const shellAlpha = sstep((fold - 0.34) / 0.36);
+  lidShell.style.opacity = shellAlpha;
+  lidShadow.style.opacity = sstep((fold - 0.3) / 0.6) * 0.9;
+
+  // 5. Outro summary card floats in smoothly once lid closes
+  const outroAlpha = sstep((closeT - 0.56) / 0.42);
+  outroUI.style.opacity = outroAlpha;
+  outroUI.style.transform = `translateX(-50%) translateY(${((1 - outroAlpha) * 26).toFixed(1)}px)`;
 }
 
-/* ---------- hero ↔ laptop dive (smooth 3D optical zoom into Dhiwagar's laptop!) ---------- */
-function heroOut(){
-  const D=RM?0:1, o={duration:340*D,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'};
-  [$('wm'),$('mwm')].forEach(el=>el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-36px)'}],o));
-  [$('script'),$('mscript')].forEach(el=>el.animate([{opacity:1},{opacity:0}],o));
-  [$('badge'),$('mbadge')].forEach(el=>{ el._sway&&el._sway.cancel(); el.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-110%) rotate(-6deg)'}],o); });
-  return new Promise(r=>setTimeout(r,260*D));
-}
-function heroIn(){
-  const D=RM?0:1, o={duration:680*D,easing:ease,fill:'forwards'};
-  [$('wm'),$('mwm')].forEach(el=>el.animate([{opacity:0,transform:'translateY(36px)'},{opacity:1,transform:'none'}],o).finished.then(()=>{ el.getAnimations().forEach(a=>a.cancel()); el.style.opacity=1; el.style.transform=''; }));
-  [$('script'),$('mscript')].forEach(el=>el.animate([{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0 0 0 0)'}],Object.assign({},o,{delay:220*D})).finished.then(()=>{ el.getAnimations().forEach(a=>a.cancel()); el.style.opacity=1; }));
-  [$('badge'),$('mbadge')].forEach(el=>el.animate([{opacity:0,transform:'translateY(-110%) rotate(6deg)'},{opacity:1,transform:'translateY(0) rotate(-2deg)',offset:.7},{opacity:1,transform:'rotate(0)'}],Object.assign({},o,{duration:1050*D})).finished.then(()=>{ el.getAnimations().forEach(a=>a.cancel()); el.style.opacity=1; sway(el); }));
-}
-async function toCase(targetIdx=0){
-  if(busy || mode==='case') { if(mode==='case' && targetIdx!==idx) swapTo(targetIdx); return; }
-  busy=true; body.classList.add('busy'); body.dataset.in=1;
-  ['navStudio','navWork','navDemos','navContacts','navDiscuss'].forEach(id=>$(id).classList.remove('pre'));
-  cut.style.translate=''; $('wm').style.translate=''; $('script').style.translate='';
-  const D=RM?0:1;
-  await heroOut();
-  idx=targetIdx;
-  if(D>0){
-    // Optical zoom right into the silver laptop Dhiwagar holds!
-    const zOpts={duration:820,easing:'cubic-bezier(.55,.02,.28,1)',fill:'forwards'};
-    plate.animate([{transform:'scale(1)',filter:'blur(0px)'},{transform:'scale(2.35)',filter:'blur(6px)',opacity:0}],zOpts);
-    cut.animate([{transform:'scale(1)',filter:'blur(0px)'},{transform:'scale(2.65)',filter:'blur(5px)',opacity:0}],zOpts);
-    diveVeil.animate([{opacity:0},{opacity:.85,offset:.62},{opacity:0}],{duration:920,easing:'cubic-bezier(.4,0,.2,1)'});
-    await new Promise(r=>setTimeout(r,430));
+/* ---------- 60fps damped spring loop ---------- */
+let rafId=null, lastTime=0;
+function tick(now){
+  if(!lastTime) lastTime=now;
+  const dt=Math.min(0.05, (now-lastTime)/1000);
+  lastTime=now;
+  const diff=targetP-p;
+  if(Math.abs(diff) < 0.0005){
+    p=targetP;
+    render(p);
+    rafId=null;
+    lastTime=0;
+    return;
   }
-  plate.style.visibility='hidden';
-  cut.style.opacity=0;
-  frame.style.setProperty('--glide','.82s'); frame.classList.add('glide'); place('case');
-  caseplate.getAnimations().forEach(a=>a.cancel());
-  caseplate.style.opacity=1;
-  caseplate.animate([{opacity:0,transform:'scale(1.12)',filter:'blur(10px)'},{opacity:1,transform:'scale(1)',filter:'blur(0px)'}],{duration:680*D,easing:ease,fill:'forwards'});
-  arriveCase(idx);
+  const factor = RM ? 1 : (1 - Math.exp(-8.2 * dt));
+  p += diff * factor;
+  render(p);
+  rafId=requestAnimationFrame(tick);
 }
-function arriveCase(i){
-  mode='case'; body.classList.add('is-case'); body.classList.remove('busy');
-  const D=RM?0:1;
-  screen.style.opacity=1;
-  $('flash').animate([{opacity:0},{opacity:.52},{opacity:0}],{duration:560*D,easing:'ease-out'});
-  slides.forEach((s,j)=>{ s.classList.toggle('active', j===i); s.style.opacity= j===i?1:0; });
-  slides[i].animate([{opacity:0,transform:'scale(1.07)'},{opacity:1,transform:'scale(1)'}],{duration:660*D,easing:ease,fill:'both'}).finished.then(()=>{
-    slides[i].getAnimations().forEach(a=>a.cancel());
-    slides[i].style.opacity=1; slides[i].style.transform='';
-  });
-  caseIn(i,true);
-  setTimeout(()=>{ busy=false; frame.classList.remove('glide'); }, 740*D);
+
+function setTarget(nextP, immediate=false){
+  targetP=clamp(nextP, 0, 5);
+  if(immediate || RM){
+    p=targetP;
+    render(p);
+    if(rafId){ cancelAnimationFrame(rafId); rafId=null; lastTime=0; }
+    return;
+  }
+  if(!rafId){ lastTime=0; rafId=requestAnimationFrame(tick); }
 }
-async function toHero(){
-  if(busy || mode!=='case') return;
-  busy=true; const D=RM?0:1;
-  await caseOut();
-  screen.animate([{opacity:1},{opacity:0}],{duration:280*D,fill:'forwards'}).finished.then(()=>{
-    screen.getAnimations().forEach(a=>a.cancel()); screen.style.opacity=0;
-  });
-  body.classList.remove('is-case'); mode='hero';
-  frame.style.setProperty('--glide','.82s'); frame.classList.add('glide'); place('hero');
-  caseplate.animate([{opacity:1,filter:'blur(0px)',transform:'scale(1)'},{opacity:0,filter:'blur(10px)',transform:'scale(1.08)'}],{duration:640*D,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'}).finished.then(()=>{
-    caseplate.getAnimations().forEach(a=>a.cancel()); caseplate.style.opacity=0; caseplate.style.transform=''; caseplate.style.filter='';
-  });
-  plate.getAnimations().forEach(a=>a.cancel());
-  cut.getAnimations().forEach(a=>a.cancel());
-  plate.style.visibility=''; plate.style.opacity=1;
-  cut.style.opacity=1;
-  plate.animate([{transform:'scale(1.16)',filter:'blur(7px)',opacity:.2},{transform:'scale(1)',filter:'blur(0px)',opacity:1}],{duration:820*D,easing:ease,fill:'both'}).finished.then(()=>{ plate.getAnimations().forEach(a=>a.cancel()); plate.style.transform=''; plate.style.filter=''; });
-  cut.animate([{transform:'scale(1.22)',filter:'blur(6px)',opacity:.1},{transform:'scale(1)',filter:'blur(0px)',opacity:1}],{duration:860*D,easing:ease,fill:'both'}).finished.then(()=>{ cut.getAnimations().forEach(a=>a.cancel()); cut.style.transform=''; cut.style.filter=''; });
-  setTimeout(heroIn, 220*D);
-  setTimeout(()=>{ busy=false; frame.classList.remove('glide'); }, 900*D);
+
+/* ---------- entrance animation (hero) ---------- */
+const ease='cubic-bezier(.2,.8,.2,1)';
+function sway(el){
+  if(RM) return;
+  el._sway = el.animate([{transform:'rotate(-1.2deg)'},{transform:'rotate(1.2deg)'}],{duration:3200,iterations:Infinity,direction:'alternate',easing:'ease-in-out'});
 }
+function entrance(){
+  if(body.dataset.in) return; body.dataset.in=1;
+  const show=el=>el.classList.remove('pre');
+  const pre=[...document.querySelectorAll('.pre')];
+  if(p > 0.3){
+    ['navStudio','navWork','navDemos','navContacts','navDiscuss'].forEach(id=>show($(id)));
+    [wm,mwm,scriptEl,mscript,badge,mbadge,$('hint')].forEach(show);
+    entranceDone=true; render(p); return;
+  }
+  if(RM){ pre.forEach(show); entranceDone=true; render(p); return; }
+  const anim=(el,kf,o)=>{ show(el); return el.animate(kf,Object.assign({fill:'both',easing:ease},o)); };
+  ['navStudio','navWork','navDemos','navContacts','navDiscuss'].forEach((id,i)=>anim($(id),[{opacity:0,transform:'translateY(-40px) rotate(-4deg)'},{opacity:1,transform:'none'}],{duration:650,delay:80+i*60,easing:'cubic-bezier(.3,1.45,.5,1)'}).finished.then(()=>{ $(id).getAnimations().forEach(a=>a.cancel()); }));
+  [wm,mwm].forEach(el=>anim(el,[{opacity:0,transform:'translateY(56px)',clipPath:'inset(100% 0 0 0)'},{opacity:1,transform:'none',clipPath:'inset(0 0 0 0)'}],{duration:950,delay:180}).finished.then(()=>{ el.getAnimations().forEach(a=>a.cancel()); }));
+  [scriptEl,mscript].forEach(el=>anim(el,[{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0 0% 0 0)'}],{duration:820,delay:780,easing:'cubic-bezier(.5,0,.3,1)'}).finished.then(()=>{ el.getAnimations().forEach(a=>a.cancel()); }));
+  [badge,mbadge].forEach(el=>anim(el,[{opacity:0,transform:'translateY(-120%) rotate(8deg)'},{opacity:1,transform:'translateY(0) rotate(-3deg)',offset:.6},{transform:'rotate(1.6deg)',offset:.8},{opacity:1,transform:'rotate(0deg)'}],{duration:1250,delay:520}).finished.then(()=>{ el.getAnimations().forEach(a=>a.cancel()); sway(el); }));
+  anim($('hint'),[{opacity:0,transform:'translateX(-50%) translateY(14px)'},{opacity:.92,transform:'translateX(-50%) translateY(0)'}],{duration:550,delay:1250}).finished.then(()=>{ $('hint').getAnimations().forEach(a=>a.cancel()); entranceDone=true; render(p); });
+}
+$('badgeHit').addEventListener('pointerenter',()=>{
+  if(RM||p>0.2) return;
+  badge.animate([{transform:'rotate(0)'},{transform:'rotate(-5.5deg)'},{transform:'rotate(3.5deg)'},{transform:'rotate(-1.8deg)'},{transform:'rotate(0)'}],{duration:1350,easing:'ease-out',composite:'add'});
+});
+$('badgeHit').onclick=()=>openModal('aboutModal');
+
+setUnit();
+render(0);
+addEventListener('resize',()=>{ setUnit(); render(p); });
+
+let started=false;
+function go(){ if(started) return; started=true; requestAnimationFrame(entrance); }
+Promise.race([
+  Promise.all([document.fonts.ready, new Promise(r=>{ plate.complete?r():plate.onload=plate.onerror=r; })]),
+  new Promise(r=>setTimeout(r,1800))
+]).then(go);
+setTimeout(go,2600);
+
+/* ---------- subtle hero mouse parallax ---------- */
+addEventListener('pointermove', e=>{
+  if(RM || p>0.12 || isMobile() || modalOpen) return;
+  const px=(e.clientX/innerWidth-0.5), py=(e.clientY/innerHeight-0.5);
+  cut.style.translate=`${px*14}px ${py*6}px`;
+  wm.style.translate=`${px*-16}px ${py*-5}px`;
+  scriptEl.style.translate=`${px*9}px ${py*4}px`;
+});
 
 /* ---------- MODALS ---------- */
 function openModal(id){
@@ -1326,7 +1465,7 @@ function openCaseModal(i){
   `;
   $('cmCloseBtn').onclick=closeModals;
   const nb=$('cmNextBtn');
-  if(nb) nb.onclick=()=>{ closeModals(); swapTo((i+1)%CASES.length); };
+  if(nb) nb.onclick=()=>{ closeModals(); setTarget(((i+1)%CASES.length)+1); };
   openModal('caseModal');
 }
 
@@ -1342,10 +1481,10 @@ document.querySelectorAll('.c-copy[data-copy]').forEach(btn=>{
 
 /* inquiry form */
 let selectedFocus='Web / Mobile App';
-document.querySelectorAll('#typePills .type-pill').forEach(p=>{
-  p.onclick=()=>{
+document.querySelectorAll('#typePills .type-pill').forEach(pill=>{
+  pill.onclick=()=>{
     document.querySelectorAll('#typePills .type-pill').forEach(x=>x.classList.remove('active'));
-    p.classList.add('active'); selectedFocus=p.dataset.val;
+    pill.classList.add('active'); selectedFocus=pill.dataset.val;
     $('waQuickBtn').href='https://wa.me/916379371429?text='+encodeURIComponent(`Hi Dhiwagar! Reaching out regarding: ${selectedFocus}.`);
   };
 });
@@ -1359,73 +1498,118 @@ $('inquiryForm').addEventListener('submit', e=>{
   closeModals();
 });
 
-/* ---------- input wiring ---------- */
-let wheelLock=0;
+/* ---------- fluid scroll + smart directional milestone settle ---------- */
+let snapTimer=null, scrollOrigin=0, scrollDir=0, gestureActive=false;
 addEventListener('wheel', e=>{
   if(modalOpen) return;
   e.preventDefault();
-  const now=Date.now();
-  if(now<wheelLock || Math.abs(e.deltaY)<18) return;
-  wheelLock=now+850;
-  if(mode==='hero' && e.deltaY>0) toCase(0);
-  else if(mode==='case') e.deltaY>0 ? switchCase(1) : switchCase(-1);
+  const dy = e.deltaMode===1 ? e.deltaY*32 : (e.deltaMode===2 ? e.deltaY*innerHeight : e.deltaY);
+  if(Math.abs(dy) < 1) return;
+  if(!gestureActive){
+    gestureActive=true;
+    scrollOrigin=Math.round(targetP);
+    scrollDir=0;
+  }
+  scrollDir = dy > 0 ? 1 : -1;
+  cut.style.translate=''; wm.style.translate=''; scriptEl.style.translate='';
+  setTarget(targetP + dy * 0.00145);
+  clearTimeout(snapTimer);
+  snapTimer=setTimeout(()=>{
+    gestureActive=false;
+    const moved = targetP - scrollOrigin;
+    if(Math.abs(moved) >= 0.05 && Math.abs(moved) < 0.72){
+      setTarget(clamp(scrollOrigin + (moved > 0 ? 1 : -1), 0, 5));
+    } else {
+      setTarget(Math.round(targetP));
+    }
+  }, 150);
 },{passive:false});
 
-let ty=null, tx=null;
-addEventListener('touchstart', e=>{ if(modalOpen) return; ty=e.touches[0].clientY; tx=e.touches[0].clientX; },{passive:true});
+let ty=null, tx=null, touchStartP=0;
+addEventListener('touchstart', e=>{
+  if(modalOpen) return;
+  ty=e.touches[0].clientY; tx=e.touches[0].clientX; touchStartP=Math.round(targetP);
+},{passive:true});
+addEventListener('touchmove', e=>{
+  if(modalOpen || ty==null) return;
+  const dy=ty-e.touches[0].clientY;
+  setTarget(touchStartP + dy / Math.max(260, innerHeight * 0.34));
+},{passive:true});
 addEventListener('touchend', e=>{
   if(modalOpen || ty==null) return;
-  const dy=ty-e.changedTouches[0].clientY, dx=tx-e.changedTouches[0].clientX; ty=null;
-  if(Math.max(Math.abs(dx),Math.abs(dy))<42) return;
-  if(mode==='hero' && dy>0) return toCase(0);
-  if(mode==='case'){ if(Math.abs(dx)>Math.abs(dy)) switchCase(dx>0?1:-1); else switchCase(dy>0?1:-1); }
+  const dy=ty-e.changedTouches[0].clientY, dx=tx-e.changedTouches[0].clientX;
+  ty=null;
+  if(Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 42 && p >= 0.7 && p <= 4.3){
+    setTarget(clamp(touchStartP + (dx > 0 ? 1 : -1), 0, 5));
+    return;
+  }
+  const moved=targetP-touchStartP;
+  if(Math.abs(moved) >= 0.14 && Math.abs(moved) < 0.72){
+    setTarget(clamp(touchStartP + (moved > 0 ? 1 : -1), 0, 5));
+  } else {
+    setTarget(Math.round(targetP));
+  }
 },{passive:true});
 
 addEventListener('keydown', e=>{
   if(e.key==='Escape'){ closeModals(); return; }
   if(modalOpen) return;
-  if(['ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); mode==='hero'?toCase(0):switchCase(1); }
-  if(['ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); if(mode==='case') switchCase(-1); }
-  if(e.key==='ArrowRight' && mode==='case') switchCase(1);
-  if(e.key==='ArrowLeft' && mode==='case') switchCase(-1);
-  if(e.key==='Enter' && mode==='case') openCaseModal(idx);
+  const cur=Math.round(targetP);
+  if(['ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); setTarget(Math.min(5, cur+1)); }
+  if(['ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); setTarget(Math.max(0, cur-1)); }
+  if(e.key==='ArrowRight' && cur>=1 && cur<=4) setTarget(Math.min(5, cur+1));
+  if(e.key==='ArrowLeft' && cur>=1 && cur<=4) setTarget(Math.max(0, cur-1));
+  if(e.key==='Enter' && cur>=1 && cur<=4) openCaseModal(cur-1);
 });
 
+/* ---------- buttons & navigation ---------- */
 $('navStudio').onclick=()=>openModal('aboutModal');
-$('navWork').onclick=()=>mode==='hero'?toCase(0):swapTo((idx+1)%CASES.length);
+$('navWork').onclick=()=>{
+  const cur=Math.round(targetP);
+  if(cur<1 || cur>4) setTarget(1);
+  else setTarget(((cur)%CASES.length)+1);
+};
 $('navDemos').onclick=()=>openModal('demosModal');
 $('navContacts').onclick=()=>openModal('contactsModal');
 $('navDiscuss').onclick=()=>openModal('discussModal');
-$('aboutToProjects').onclick=()=>{ closeModals(); toCase(0); };
+$('aboutToProjects').onclick=()=>{ closeModals(); setTarget(1); };
 $('aboutToDemos').onclick=()=>openModal('demosModal');
 $('dotsDemosBtn').onclick=()=>openModal('demosModal');
-$('demosToCase').onclick=()=>{ closeModals(); toCase(0); };
-$('logo').onclick=()=>toHero();
-$('hint').onclick=()=>toCase(0);
-$('next').onclick=()=>switchCase(1);
-$('prev').onclick=()=>switchCase(-1);
+$('demosToCase').onclick=()=>{ closeModals(); setTarget(1); };
+$('logo').onclick=()=>setTarget(0);
+$('hint').onclick=()=>setTarget(1);
+$('next').onclick=()=>setTarget(Math.min(5, Math.round(targetP)+1));
+$('prev').onclick=()=>setTarget(Math.max(0, Math.round(targetP)-1));
 $('openCaseBtn').onclick=()=>openCaseModal(idx);
 $('screenHit').onclick=()=>openCaseModal(idx);
-dots.forEach(d=>d.onclick=()=>swapTo(Number(d.dataset.go)));
+$('reopenBtn').onclick=()=>setTarget(4);
+$('backStartBtn').onclick=()=>setTarget(0);
+$('outroDemosBtn').onclick=()=>openModal('demosModal');
+$('outroDiscussBtn').onclick=()=>openModal('discussModal');
+dots.forEach(d=>d.onclick=()=>setTarget(Number(d.dataset.go)+1));
 
-/* ---------- hash deep-linking (#about, #demos, #contacts, #discuss, #projects, #project-1..4) ---------- */
+/* ---------- hash deep-linking ---------- */
 function applyHash(){
   const h=(location.hash||'').toLowerCase().replace('#','');
   if(!h) return;
+  const imm = !entranceDone;
   if(h==='about') { entrance(); openModal('aboutModal'); }
   else if(h==='demos' || h==='html' || h==='design' || h==='architecture') { entrance(); openModal('demosModal'); }
   else if(h==='contacts') { entrance(); openModal('contactsModal'); }
   else if(h==='discuss') { entrance(); openModal('discussModal'); }
-  else if(h==='projects' || h==='work') toCase(0);
-  else if(/^project-[1-4]$/.test(h)) toCase(Number(h.split('-')[1])-1);
-  else if(h==='bear360') toCase(0);
-  else if(h==='cookisa') toCase(1);
-  else if(h==='uppartner') toCase(2);
-  else if(h==='upcab') toCase(3);
-  else if(h==='detail-1') { toCase(0); setTimeout(()=>openCaseModal(0), 650); }
+  else if(h==='projects' || h==='work') { setTarget(1, imm); entrance(); }
+  else if(/^project-[1-4]$/.test(h)) { setTarget(Number(h.split('-')[1]), imm); entrance(); }
+  else if(h==='bear360') { setTarget(1, imm); entrance(); }
+  else if(h==='cookisa') { setTarget(2, imm); entrance(); }
+  else if(h==='uppartner') { setTarget(3, imm); entrance(); }
+  else if(h==='upcab') { setTarget(4, imm); entrance(); }
+  else if(h==='closed' || h==='end') { setTarget(5, imm); entrance(); }
+  else if(h==='mid-dive') { setTarget(0.55, imm); entrance(); }
+  else if(h==='mid-close') { setTarget(4.58, imm); entrance(); }
+  else if(h==='detail-1') { setTarget(1, imm); entrance(); setTimeout(()=>openCaseModal(0), 200); }
 }
 addEventListener('hashchange', applyHash);
-if(location.hash) setTimeout(applyHash, 120);
+if(location.hash) setTimeout(applyHash, 40);
 })();
 </script>
 </body>
