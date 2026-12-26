@@ -763,6 +763,9 @@ body.embed .seg,body.embed .caption{display:none;}
   box-shadow:var(--sh-sm);display:grid;place-items:center;color:var(--text);}
 .round-btn svg{width:19px;height:19px;}
 
+/* role switcher compact override for 4 pills */
+#roleSeg button{min-width:82px;padding:10px 16px;}
+
 @media (max-width:440px){
   body{padding:0;overflow:auto;}
   .stage{transform:none!important;}
@@ -780,13 +783,14 @@ body.embed .seg,body.embed .caption{display:none;}
   <div class="seg" id="roleSeg">
     <button id="segCust" class="on" onclick="App.setView('customer')">Customer</button>
     <button id="segBoth" onclick="App.setView('both')">Both</button>
-    <button id="segDrv" onclick="App.setView('driver')">Driver</button>
+    <button id="segDrv" onclick="App.setView('driver')">Pilot</button>
+    <button id="segGnd" onclick="App.setView('gdriver')">Ground</button>
   </div>
 
   <!-- Dual live preview, shown when "Both" is selected -->
   <div class="dual" id="dual">
     <div class="dualcol"><span class="duallbl">Customer</span><iframe class="mini" id="dualCust" title="Customer app"></iframe></div>
-    <div class="dualcol"><span class="duallbl">Driver</span><iframe class="mini" id="dualDrv" title="Driver app"></iframe></div>
+    <div class="dualcol"><span class="duallbl">Pilot</span><iframe class="mini" id="dualDrv" title="Pilot app"></iframe></div>
   </div>
   <script>
     /* Parent instance only: point the two "Both" frames at this same file,
@@ -870,11 +874,12 @@ const AIRCRAFT = {id:'EVX-07', model:'Volar eVTOL X7', seats:4, range:'48 km', b
 
 const DEFAULT = {
   role:'passenger',
-  user:{name:'Aisha Rahman', initials:'AR', phone:'+971 50 •• 4821', verified:true, tier:'Sky Gold'},
+  user:{name:'Aisha Rahman', initials:'AR', phone:'+971 50 123 4821', email:'aisha@email.com', idNum:'784-1990-xxxxxxx-1', verified:true, tier:'Sky Gold'},
   pilot:{name:'Capt. Omar Siddiqui', initials:'OS', id:'PLT-2291', hours:'3,420', rating:4.95, duty:true},
   booking:{
-    draft:{from:'DXB', to:'MAR', date:'Thu, 25 Dec', time:'09:40', pax:2, bags:1, cabin:'Hop', fareClass:'Shared', price:320},
+    draft:{from:'DXB', to:'MAR', date:'Thu, 25 Dec', time:'09:40', pax:2, bags:1, cabin:'Hop', fareClass:'Shared', price:280, promoCode:'', promoDiscount:0, paymentMethod:'Visa •••• 4821'},
     confirmed:null,
+    history:[],
   },
   // shared operational state (both apps read/write)
   flight:{
@@ -884,13 +889,28 @@ const DEFAULT = {
     baggageVerified:false,
     progress:0,
     pilotAccepted:false, // pilot responded to the dispatch notification
+    pilotDeclined:false,
+    shuttleRebooked:false,
   },
-  checklist:{preflight:0,postflight:0},
+  checklist:{preflight:[],postflight:[]},
+  notifications:{passengerRead:false, pilotRead:false},
+  prefs:{push:true, faceId:true, reminders:true, marketing:false, lang:'English', currency:'AED'},
+  shareContacts:{'Jordan Lee':true, 'Alex Park':true, 'Kai Moreno':false},
   /* ---- Ground-driver onboarding (document verification) ---- */
   gdriver:{
     initials:'KS', name:'Khalid Saeed',
     status:'draft',           // draft -> pending -> action -> approved
     lang:'en',
+    online:true,
+    activeTransfer:'pending', // pending -> accepted -> arrived -> enroute -> completed
+    stats:{todayAmt:480, todayTrips:6, rating:4.9},
+    trips:[
+      ['Marina Skyport','JBR Beachfront','09:30','AED 55','completed'],
+      ['Downtown Vertiport','Business Bay','11:05','AED 48','completed'],
+      ['DWC Air Hub','Expo City','14:20','AED 72','completed'],
+      ['Palm Jumeirah Pad','Atlantis','16:40','AED 60','cancelled']
+    ],
+    tripFilter:'all',
     profile:{name:'Khalid Saeed', email:'khalid.saeed@email.com', phone:'+971 55 204 7781',
              dob:'14 Jun 1991', nationality:'UAE Resident', gender:'Male', city:'Dubai'},
     licence:{number:'DXB-7742189', category:'Light Vehicle (3)', issue:'20 Jan 2022', expiry:'20 Jan 2027'},
@@ -912,10 +932,29 @@ const DEFAULT = {
 const Store = {
   s:null,
   load(){
-    try{this.s = JSON.parse(localStorage.getItem('skyport')) || structuredClone(DEFAULT);}
-    catch(e){this.s = structuredClone(DEFAULT);}
-    // keep structure fresh if schema changed
-    this.s = Object.assign(structuredClone(DEFAULT), this.s);
+    let parsed=null;
+    try{parsed = JSON.parse(localStorage.getItem('skyport'));}catch(e){}
+    const base = structuredClone(DEFAULT);
+    if(parsed && typeof parsed==='object'){
+      this.s = Object.assign({}, base, parsed);
+      this.s.user = Object.assign({}, base.user, parsed.user||{});
+      this.s.pilot = Object.assign({}, base.pilot, parsed.pilot||{});
+      this.s.booking = Object.assign({}, base.booking, parsed.booking||{});
+      this.s.booking.draft = Object.assign({}, base.booking.draft, (parsed.booking&&parsed.booking.draft)||{});
+      if(!Array.isArray(this.s.booking.history))this.s.booking.history=[];
+      this.s.flight = Object.assign({}, base.flight, parsed.flight||{});
+      this.s.notifications = Object.assign({}, base.notifications, parsed.notifications||{});
+      this.s.prefs = Object.assign({}, base.prefs, parsed.prefs||{});
+      this.s.shareContacts = Object.assign({}, base.shareContacts, parsed.shareContacts||{});
+      this.s.checklist = {
+        preflight:Array.isArray(parsed.checklist&&parsed.checklist.preflight)?parsed.checklist.preflight:[],
+        postflight:Array.isArray(parsed.checklist&&parsed.checklist.postflight)?parsed.checklist.postflight:[],
+      };
+      this.s.gdriver = Object.assign({}, base.gdriver, parsed.gdriver||{});
+      if(!Array.isArray(this.s.gdriver.trips))this.s.gdriver.trips=structuredClone(base.gdriver.trips);
+    }else{
+      this.s = base;
+    }
   },
   save(){
     const json = JSON.stringify(this.s);
@@ -936,8 +975,28 @@ Store.load();
    SMALL VIEW HELPERS
    ============================================================ */
 const vp = () => VERTIPORTS.find(v=>v.code===Store.s.booking.draft.from);
-const vpBy = code => VERTIPORTS.find(v=>v.code===code);
-function money(n){return 'AED '+Number(n).toLocaleString();}
+const vpBy = code => VERTIPORTS.find(v=>v.code===code) || VERTIPORTS[0];
+const ROUTE_META = {
+  'DXB-MAR':{min:11,km:34,hop:280,solo:780},
+  'PJM-DIA':{min:9,km:27,hop:310,solo:840},
+  'DWC-DXB':{min:14,km:42,hop:360,solo:960},
+};
+function routeMeta(fromCode, toCode){
+  const key=fromCode+'-'+toCode, rev=toCode+'-'+fromCode;
+  if(ROUTE_META[key])return ROUTE_META[key];
+  if(ROUTE_META[rev])return ROUTE_META[rev];
+  const f=vpBy(fromCode), t=vpBy(toCode);
+  const dist=Math.max(12, Math.round(Math.hypot((f.x-t.x),(f.y-t.y))));
+  const min=Math.max(6, Math.min(18, Math.round(dist*0.28)));
+  const km=Math.max(14, Math.round(dist*0.85));
+  const hop=Math.round((210+km*4)/10)*10;
+  return {min, km, hop, solo:Math.round((hop*2.7)/10)*10};
+}
+function calcInitials(name){
+  const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+  return (parts.map(w=>w[0]).join('').slice(0,2)||'SP').toUpperCase();
+}
+function money(n){return (Store.s&&Store.s.prefs&&Store.s.prefs.currency||'AED')+' '+Number(n).toLocaleString();}
 function H(strings,...vals){return strings.map((s,i)=>s+(vals[i]??'')).join('');}
 
 const C = {
@@ -973,17 +1032,31 @@ const C = {
 const App = {
   history:[],
   current:null,
+  _fromPop:false,
   go(id, replace=false){
     const def = Screens[id];
     if(!def){console.warn('no screen',id);return;}
     if(!replace && this.current) this.history.push(this.current);
     this.current = id;
+    if(!this._fromPop){
+      try{
+        if(replace) window.history.replaceState({screen:id}, '');
+        else window.history.pushState({screen:id}, '');
+      }catch(_){}
+    }
     this.render(id, replace?'none':'in');
   },
-  back(){
+  switchTab(id){
+    this.history=[];
+    this.go(id, true);
+  },
+  back(fromPop=false){
     if(this.history.length===0){return;}
     const prev = this.history.pop();
     this.current = prev;
+    if(!fromPop){
+      try{ window.history.replaceState({screen:prev}, ''); }catch(_){}
+    }
     this.render(prev,'back');
   },
   render(id, dir){
@@ -1001,19 +1074,23 @@ const App = {
   setRole(role){
     Store.s.role=role;Store.save();
     this.history=[];
+    if(role==='gdriver'){
+      const st=Store.s.gdriver.status;
+      const target=st==='approved'?'dvDashboard':st==='pending'?'dvPending':st==='action'?'dvRejected':'dvWelcome';
+      this.go(target, true);
+      return;
+    }
     this.go(role==='passenger'?'splash':'pSplash', true);
   },
-  /* prototype segmented control: customer | both | driver */
+  /* prototype segmented control: customer | both | driver (pilot) | gdriver */
   setView(v){
     const set=(id,on)=>{const el=document.getElementById(id);if(el)el.classList.toggle('on',on);};
-    set('segCust',v==='customer');set('segBoth',v==='both');set('segDrv',v==='driver');
+    set('segCust',v==='customer');set('segBoth',v==='both');set('segDrv',v==='driver');set('segGnd',v==='gdriver');
     const dual=document.getElementById('dual');
     const phone=document.querySelector('.phone');
     if(v==='both'){
       if(phone)phone.style.display='none';
       if(dual)dual.classList.add('show');
-      // Fallback: ensure both frames are pointed at this file (parse-time script
-      // normally does this; this covers a renamed file or a late DOM).
       const base=location.href.split('#')[0];
       const ic=document.getElementById('dualCust'),id=document.getElementById('dualDrv');
       if(ic&&!ic.getAttribute('src'))ic.src=base+'#role=passenger';
@@ -1023,7 +1100,7 @@ const App = {
     }
     if(dual)dual.classList.remove('show');
     if(phone)phone.style.display='';
-    this.setRole(v==='driver'?'pilot':'passenger');
+    this.setRole(v==='driver'?'pilot':v==='gdriver'?'gdriver':'passenger');
     if(window.fitStage)setTimeout(window.fitStage,0);
   },
   /* overlays */
@@ -1060,10 +1137,11 @@ function C_tabbar(app, active){
     pilot:[['dashboard','layout-dashboard','Home'],['assignments','plane','Flights'],['schedule','calendar-days','Schedule'],['pilotNotif','bell','Alerts'],['pilotProfile','user-round','Profile']],
     gdriver:[['dvDashboard','house','Home'],['dvTrips','route','Trips'],['dvEarnings','wallet','Earnings'],['dvProfile','user-round','Profile']],
   };
-  const alertId={passenger:null, pilot:'pilotNotif', gdriver:null}[app];
+  const showPilotDot=!(Store.s.notifications&&Store.s.notifications.pilotRead);
+  const alertId={passenger:null, pilot:showPilotDot?'pilotNotif':null, gdriver:null}[app];
   return `<div class="tabbar">${sets[app].map(([id,ic,lab])=>{
     const dot=id===alertId?'<span class="ndot"></span>':'';
-    return `<button class="tab ${active===id?'on':''}" onclick="App.go('${id}')"><span class="nav-ic"><i data-lucide="${ic}"></i>${dot}</span><span class="nav-l">${lab}</span></button>`;
+    return `<button class="tab ${active===id?'on':''}" onclick="App.switchTab('${id}')"><span class="nav-ic"><i data-lucide="${ic}"></i>${dot}</span><span class="nav-l">${lab}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -1229,7 +1307,8 @@ Screens.onboarding = {
 };
 
 Screens.login = {
-  html(){return H`
+  html(){const u=Store.s.user;
+  return H`
     ${C.header('', {back:true})}
     <div class="scroll pad pb-safe">
       <div class="fade-up" style="margin:6px 0 26px;">
@@ -1237,11 +1316,11 @@ Screens.login = {
         <p class="muted" style="margin-top:8px;">Sign in to continue your journey.</p>
       </div>
       <div class="field"><label>Mobile number</label>
-        <div class="input"><i data-lucide="phone"></i><input value="+971 50 123 4821" inputmode="tel"></div></div>
+        <div class="input"><i data-lucide="phone"></i><input value="${u.phone}" oninput="Store.s.user.phone=this.value;Store.save()" inputmode="tel"></div></div>
       <div class="field"><label>Password</label>
         <div class="input"><i data-lucide="lock"></i><input type="password" value="••••••••"></div></div>
       <div style="text-align:right;margin-bottom:22px;"><span class="link" onclick="App.toast('Reset link sent','Check your SMS (demo)','info')">Forgot password?</span></div>
-      <button class="btn btn-primary" onclick="App.go('otp')">Continue</button>
+      <button class="btn btn-primary" onclick="if(!Store.s.user.phone.trim()){App.toast('Mobile required','Enter your mobile number','warn');return;}App.go('otp')">Continue</button>
       <div class="divider"></div>
       <button class="btn btn-ghost" onclick="App.go('otp')"><i data-lucide="fingerprint"></i>Sign in with Face ID</button>
       <p class="hint" style="text-align:center;margin-top:24px;">New to SkyPort? <span class="link" onclick="App.go('register')">Create account</span></p>
@@ -1250,20 +1329,55 @@ Screens.login = {
 };
 
 Screens.register = {
-  html(){return H`
+  html(){const u=Store.s.user;
+  return H`
     ${C.header('Create account')}
     <div class="scroll pad pb-safe">
       <p class="muted fade-up" style="margin:6px 0 20px;">A few details to set up your flying taxi profile.</p>
-      <div class="field"><label>Full name</label><div class="input"><i data-lucide="user-round"></i><input placeholder="Aisha Rahman"></div></div>
-      <div class="field"><label>Email</label><div class="input"><i data-lucide="mail"></i><input placeholder="you@email.com" inputmode="email"></div></div>
-      <div class="field"><label>Mobile number</label><div class="input"><i data-lucide="phone"></i><input placeholder="+971 50 000 0000" inputmode="tel"></div></div>
+      <div class="field"><label>Full name</label><div class="input"><i data-lucide="user-round"></i><input id="regName" placeholder="Aisha Rahman" value="${u.name||''}"></div></div>
+      <div class="field"><label>Email</label><div class="input"><i data-lucide="mail"></i><input id="regEmail" placeholder="you@email.com" value="${u.email||''}" inputmode="email"></div></div>
+      <div class="field"><label>Mobile number</label><div class="input"><i data-lucide="phone"></i><input id="regPhone" placeholder="+971 50 000 0000" value="${u.phone||''}" inputmode="tel"></div></div>
       <div class="field"><label>Password</label><div class="input"><i data-lucide="lock"></i><input type="password" placeholder="Create a password"></div></div>
       <label style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2);margin:8px 0 22px;">
         <span class="check-box done" style="width:22px;height:22px;"><i data-lucide="check"></i></span>
         I agree to the Terms & Privacy Policy</label>
-      <button class="btn btn-primary" onclick="App.go('otp')">Create account</button>
+      <button class="btn btn-primary" onclick="saveRegisterAndGo()">Create account</button>
     </div>`;
   },
+};
+function saveRegisterAndGo(){
+  const nm=(document.getElementById('regName')?.value||'').trim();
+  const em=(document.getElementById('regEmail')?.value||'').trim();
+  const ph=(document.getElementById('regPhone')?.value||'').trim();
+  if(!nm||!ph){App.toast('Missing info','Enter your name and mobile number','warn');return;}
+  Store.s.user.name=nm;
+  Store.s.user.initials=calcInitials(nm);
+  if(em)Store.s.user.email=em;
+  Store.s.user.phone=ph;
+  Store.save();
+  App.go('otp');
+}
+
+const AuthOTP = {
+  code:'',
+  push(d){if(this.code.length>=4)return;this.code+=d;this.paint();if(this.code.length===4)this.verify();},
+  del(){this.code=this.code.slice(0,-1);this.paint();},
+  paint(){
+    const row=document.getElementById('otpRow');if(!row)return;
+    [...row.children].forEach((b,i)=>{const ch=this.code[i];b.textContent=ch||'_';b.classList.toggle('filled',!!ch);b.classList.remove('err');});
+    const msg=document.getElementById('authOtpMsg');if(msg&&this.code.length<4)msg.innerHTML='';
+  },
+  verify(){setTimeout(()=>{
+    if(this.code==='1234'||this.code==='4190'){
+      this.code='';
+      App.toast('Verified','Welcome aboard');
+      App.go(Store.s.role==='pilot'?'pilotProfile':'identity');
+    }else{
+      const row=document.getElementById('otpRow');if(row)[...row.children].forEach(b=>b.classList.add('err'));
+      const msg=document.getElementById('authOtpMsg');if(msg)msg.innerHTML='<span style="color:var(--error);font-weight:600">Try demo code 1 2 3 4</span>';
+      this.code='';setTimeout(()=>this.paint(),750);
+    }
+  },220);},
 };
 
 Screens.otp = {
@@ -1273,20 +1387,22 @@ Screens.otp = {
       <div class="fade-up" style="text-align:center;margin:14px 0 4px;">
         <div class="avatar gold" style="width:66px;height:66px;margin:0 auto 16px;"><i data-lucide="message-square-lock"></i></div>
         <h1 class="title-md">Enter the code</h1>
-        <p class="muted" style="margin-top:8px;">We sent a 4-digit code to<br><b style="color:var(--text)">+971 50 123 4821</b></p>
+        <p class="muted" style="margin-top:8px;">We sent a 4-digit code to<br><b style="color:var(--text)">${Store.s.role==='pilot'?'+971 50 ••• PLT':Store.s.user.phone}</b></p>
       </div>
       <div class="otp-row" id="otpRow">
-        <div class="otp-box filled">4</div><div class="otp-box filled">1</div><div class="otp-box filled">9</div><div class="otp-box">_</div>
+        <div class="otp-box">_</div><div class="otp-box">_</div><div class="otp-box">_</div><div class="otp-box">_</div>
       </div>
-      <p class="hint" style="text-align:center;">Resend code in <b style="color:var(--gold)">0:24</b></p>
-      <div class="keypad" style="margin-top:26px;">
-        ${[1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="App.toast('Verified','Welcome aboard');App.go(Store.s.role==='pilot'?'pilotProfile':'identity')">${n}</button>`).join('')}
+      <p class="hint" id="authOtpMsg" style="text-align:center;min-height:18px"></p>
+      <p class="hint" style="text-align:center;">Demo code: <b style="color:var(--gold)">1 2 3 4</b> · <span class="link" onclick="App.toast('Code resent','Use 1 2 3 4 (demo)','info')">Resend</span></p>
+      <div class="keypad" style="margin-top:20px;">
+        ${[1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="AuthOTP.push('${n}')">${n}</button>`).join('')}
         <button class="blank"></button>
-        <button onclick="App.go(Store.s.role==='pilot'?'pilotProfile':'identity')">0</button>
-        <button class="blank" onclick="App.back()"><i data-lucide="delete" style="width:22px;height:22px"></i></button>
+        <button onclick="AuthOTP.push('0')">0</button>
+        <button class="blank" onclick="AuthOTP.del()"><i data-lucide="delete" style="width:22px;height:22px"></i></button>
       </div>
     </div>`;
   },
+  onMount(){AuthOTP.code='';AuthOTP.paint();},
 };
 
 Screens.identity = verifyScreen({
@@ -1315,23 +1431,40 @@ Screens.home = {
         <div class="fly-ava">${u.initials}</div>
         <div style="flex:1"><div class="hint" style="font-size:11px;line-height:1.1">Good morning</div><div style="font-weight:800;font-size:15px;color:var(--text)">${u.name.split(' ')[0]}</div></div>
         <div class="wx"><i data-lucide="sun"></i>27°</div>
-        <button class="fly-ava" onclick="App.go('pNotif')" style="position:relative"><i data-lucide="bell" style="width:20px;height:20px;color:var(--text)"></i><span class="ndot" style="top:9px;right:10px"></span></button>
+        <button class="fly-ava" onclick="Store.s.notifications.passengerRead=true;Store.save();App.go('pNotif')" style="position:relative"><i data-lucide="bell" style="width:20px;height:20px;color:var(--text)"></i>${Store.s.notifications?.passengerRead?'':'<span class="ndot" style="top:9px;right:10px"></span>'}</button>
       </div>
       <div style="flex:1"></div>
       <div class="home-sheet" style="padding-bottom:calc(88px + env(safe-area-inset-bottom))">
         <div class="grab"></div>
         <div class="title-md" style="margin:2px 2px 15px">Where to?</div>
-        <div class="search-pill" onclick="App.go('destination')"><i data-lucide="search"></i>Search a pad or address</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="search-pill" style="flex:1" onclick="App.go('destination')"><i data-lucide="search"></i>Search a pad or address</div>
+          <button class="iconbtn" style="width:52px;height:52px;border-radius:16px" title="Scan pad QR" onclick="App.go('scan')"><i data-lucide="qr-code"></i></button>
+        </div>
         <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
-          <button class="rchip on" onclick="Store.s.booking.draft.to='MAR';Store.save();App.go('route')"><i data-lucide="circle-dot"></i>Marina <span class="t">· 11 min</span></button>
-          <button class="rchip" onclick="Store.s.booking.draft.to='PJM';Store.save();App.go('route')"><i data-lucide="circle-dot"></i>Palm</button>
+          <button class="rchip on" onclick="pickDest('MAR')"><i data-lucide="circle-dot"></i>Marina <span class="t">· ${routeMeta(Store.s.booking.draft.from,'MAR').min} min</span></button>
+          <button class="rchip" onclick="pickDest('PJM')"><i data-lucide="circle-dot"></i>Palm <span class="t">· ${routeMeta(Store.s.booking.draft.from,'PJM').min} min</span></button>
+          <button class="rchip" onclick="App.go('map')"><i data-lucide="map"></i>Map</button>
         </div>
       </div>
     </div>`;
   },
 };
+function pickDest(code){
+  const d=Store.s.booking.draft;
+  if(d.from===code){
+    const alt=VERTIPORTS.find(v=>v.code!==code);
+    if(alt)d.from=alt.code;
+  }
+  d.to=code;
+  const rm=routeMeta(d.from,d.to);
+  d.price=(d.cabin==='Solo'?rm.solo:rm.hop);
+  Store.save();
+  App.go('route');
+}
 
 function bookingCard(b){
+  const rm=routeMeta(b.from,b.to);
   return H`<div class="card tap" style="margin-bottom:12px;" onclick="App.go('bookingDetails')">
     <div class="card-row" style="justify-content:space-between;margin-bottom:12px;">
       <span class="badge b-gold"><i data-lucide="ticket"></i>${b.ref}</span>
@@ -1340,7 +1473,7 @@ function bookingCard(b){
     <div class="routeviz">
       <div class="node"><b>${b.from}</b><span>${b.time}</span></div>
       <div class="mid">${evtolMark(20,'currentColor')}</div>
-      <div class="node"><b>${b.to}</b><span>~11 min</span></div>
+      <div class="node"><b>${b.to}</b><span>~${rm.min} min</span></div>
     </div>
     <div class="divider"></div>
     <div class="card-row" style="justify-content:space-between;">
@@ -1350,9 +1483,18 @@ function bookingCard(b){
   </div>`;
 }
 
+function swapPorts(stayOnScreen){
+  const d=Store.s.booking.draft;
+  const tmp=d.from;d.from=d.to;d.to=tmp;
+  const rm=routeMeta(d.from,d.to);
+  d.price=(d.cabin==='Solo'?rm.solo:rm.hop);
+  Store.save();
+  if(stayOnScreen)App.render(App.current,'none');
+}
+
 Screens.map = {
   lightbg:false,
-  html(){const d=Store.s.booking.draft;
+  html(){const d=Store.s.booking.draft;const rm=routeMeta(d.from,d.to);
   return H`
     <div style="position:relative;flex:1;display:flex;flex-direction:column;">
       <div style="position:absolute;inset:0;">
@@ -1365,14 +1507,15 @@ Screens.map = {
       </div>
       <div style="flex:1"></div>
       <div class="pad" style="position:relative;z-index:10;padding-bottom:24px;">
-        <div class="card fade-up">
+        <div class="card fade-up" style="position:relative">
           <div class="lrow tap" style="border:none;padding:8px 0;" onclick="App.go('pickup')">
             <div class="ic" style="color:var(--gold)"><i data-lucide="circle-dot"></i></div>
             <div class="tx"><b>${vpBy(d.from).name}</b><span>Pickup · ${d.from}</span></div><div class="ch"><i data-lucide="chevron-right"></i></div></div>
           <div class="divider" style="margin:2px 0;"></div>
           <div class="lrow tap" style="border:none;padding:8px 0;" onclick="App.go('destination')">
             <div class="ic" style="color:var(--blue)"><i data-lucide="map-pin"></i></div>
-            <div class="tx"><b>${vpBy(d.to).name}</b><span>Destination · ${d.to}</span></div><div class="ch"><i data-lucide="chevron-right"></i></div></div>
+            <div class="tx"><b>${vpBy(d.to).name}</b><span>Destination · ${d.to} (${rm.min} min)</span></div><div class="ch"><i data-lucide="chevron-right"></i></div></div>
+          <button class="iconbtn" title="Swap pickup & destination" onclick="swapPorts(true)" style="position:absolute;right:48px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:10px"><i data-lucide="arrow-up-down" style="width:16px;height:16px"></i></button>
         </div>
         <button class="btn btn-primary" style="margin-top:14px;" onclick="App.go('route')">Continue</button>
       </div>
@@ -1381,34 +1524,54 @@ Screens.map = {
 };
 
 function portPicker(title, key, next){
+  const otherKey=key==='from'?'to':'from';
   return {html(){const d=Store.s.booking.draft;
     return H`${C.header(title)}
     <div class="scroll pad pb-safe">
-      <div class="input fade-up" style="margin:6px 0 18px;"><i data-lucide="search"></i><input placeholder="Search vertiports"></div>
-      <div class="stagger">
-      ${VERTIPORTS.map(v=>`<div class="card tap card-row" style="margin-bottom:10px;${d[key]===v.code?'border-color:var(--gold)':''}" onclick="Store.s.booking.draft.${key}='${v.code}';Store.save();App.go('${next}')">
+      <div class="input fade-up" style="margin:6px 0 18px;"><i data-lucide="search"></i><input placeholder="Search vertiports" oninput="filterPorts(this.value)"></div>
+      <div class="stagger" id="portList">
+      ${VERTIPORTS.map(v=>`<div class="card tap card-row port-opt" data-q="${(v.name+' '+v.area+' '+v.code).toLowerCase()}" style="margin-bottom:10px;${d[key]===v.code?'border-color:var(--gold)':''}" onclick="selectPort('${key}','${otherKey}','${v.code}','${next}')">
         <div class="lrow" style="padding:0;border:none;flex:1;"><div class="ic"><i data-lucide="tower-control"></i></div>
-        <div class="tx"><b>${v.name}</b><span>${v.area} · ${v.code}</span></div></div>
+        <div class="tx"><b>${v.name}</b><span>${v.area} · ${v.code}${d[otherKey]===v.code?' (Currently '+otherKey+' — tap to swap)':''}</span></div></div>
         ${d[key]===v.code?'<i data-lucide="check-circle-2" style="color:var(--gold)"></i>':'<i data-lucide="chevron-right" style="color:var(--text-2)"></i>'}</div>`).join('')}
       </div>
     </div>`;
   }};
 }
+function filterPorts(q){
+  const s=String(q||'').trim().toLowerCase();
+  document.querySelectorAll('.port-opt').forEach(el=>{
+    el.style.display=(!s||(el.dataset.q||'').includes(s))?'':'none';
+  });
+}
+function selectPort(key, otherKey, code, next){
+  const d=Store.s.booking.draft;
+  if(d[otherKey]===code){
+    d[otherKey]=d[key];
+    App.toast('Ports swapped','Pickup and destination updated','info');
+  }
+  d[key]=code;
+  const rm=routeMeta(d.from,d.to);
+  d.price=(d.cabin==='Solo'?rm.solo:rm.hop);
+  Store.save();
+  App.go(next);
+}
 Screens.pickup = portPicker('Select pickup','from','map');
 Screens.destination = portPicker('Select destination','to','route');
 
 Screens.route = {
-  html(){const d=Store.s.booking.draft; const f=vpBy(d.from), t=vpBy(d.to);
-    const near=VERTIPORTS.filter(v=>v.code!==d.to);
+  html(){const d=Store.s.booking.draft; const f=vpBy(d.from), t=vpBy(d.to); const rm=routeMeta(d.from,d.to);
+    const near=VERTIPORTS.filter(v=>v.code!==d.to&&v.code!==d.from);
     const tms=['09:20','09:40','10:05','10:20','10:40'];
   return H`
     <div style="position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden;">
       <div style="position:absolute;inset:0;">
-        ${isoMap({seed:33,pads:[{x:26,y:36,label:f.name.split(' ')[0],kind:'blue'}],dest:{x:72,y:60,label:t.name.split(' ')[0],sub:'· 11 min'},route:[[26,36],[72,60]],craft:{x:49,y:48}})}
+        ${isoMap({seed:33,pads:[{x:26,y:36,label:f.name.split(' ')[0],kind:'blue'}],dest:{x:72,y:60,label:t.name.split(' ')[0],sub:'· '+rm.min+' min'},route:[[26,36],[72,60]],craft:{x:49,y:48}})}
       </div>
       <div class="fly-top">
         <button class="circ-back" onclick="App.back()"><i data-lucide="chevron-left"></i></button>
         <div style="flex:1"></div>
+        <button class="circ-back" title="Swap route" onclick="swapPorts(true)" style="margin-right:8px"><i data-lucide="arrow-up-down"></i></button>
         ${C.demo()}
       </div>
       <div style="flex:1"></div>
@@ -1416,38 +1579,45 @@ Screens.route = {
         <div class="grab"></div>
         <div class="ft-card" style="margin-bottom:16px">
           <div class="ft-line"></div>
-          <div class="ft-row"><span class="ft-dot from"></span><div class="tx"><b>${f.name}</b><span>${f.area}</span></div><span class="ft-tag">Nearest</span></div>
-          <div class="ft-row"><span class="ft-dot to"></span><div class="tx"><b>${t.name}</b><span>11 min flight · ${t.area}</span></div></div>
+          <div class="ft-row" style="cursor:pointer" onclick="App.go('pickup')"><span class="ft-dot from"></span><div class="tx"><b>${f.name}</b><span>${f.area} · Tap to change</span></div><span class="ft-tag">Pickup</span></div>
+          <div class="ft-row" style="cursor:pointer" onclick="App.go('destination')"><span class="ft-dot to"></span><div class="tx"><b>${t.name}</b><span>${rm.min} min flight · ${rm.km} km · ${t.area}</span></div></div>
         </div>
-        <div class="section-h" style="margin:0 0 2px"><h3>Pads near ${t.name.split(' ')[0]}</h3></div>
-        <div style="max-height:154px;overflow:auto;margin:0 -2px">
-        ${near.map((v,i)=>{const low=i%3===2; const seats=(i%3)+2;
+        <div class="section-h" style="margin:0 0 2px"><h3>Other pads near ${t.name.split(' ')[0]}</h3></div>
+        <div style="max-height:140px;overflow:auto;margin:0 -2px">
+        ${near.map((v,i)=>{const low=i%3===2; const seats=(i%3)+2; const vrm=routeMeta(d.from,v.code);
           return `<div class="pad-row tap" onclick="Store.s.booking.draft.to='${v.code}';Store.save();App.go('route',true)">
             <div class="pad-ic"><i data-lucide="navigation"></i></div>
-            <div class="tx"><b>${v.name}</b><span>${v.area}</span></div>
+            <div class="tx"><b>${v.name}</b><span>${vrm.min} min · ${v.area}</span></div>
             <div class="rt"><div class="tm">${tms[i%5]}</div><div class="${low?'seat-low':'seat-ok'}">${low?seats+' seats left':'Seats open'}</div></div>
           </div>`;}).join('')}
         </div>
-        <button class="btn btn-primary" style="margin-top:14px" onclick="App.go('flightOptions')">See flights</button>
+        <button class="btn btn-primary" style="margin-top:14px" onclick="App.go('date')">Select date &amp; passengers</button>
       </div>
     </div>`;
   },
 };
 
+const DEMO_WEEKS=[
+  [['Wed','24'],['Thu','25'],['Fri','26'],['Sat','27'],['Sun','28'],['Mon','29'],['Tue','30']],
+  [['Wed','31'],['Thu','01'],['Fri','02'],['Sat','03'],['Sun','04'],['Mon','05'],['Tue','06']],
+];
+let _dateWeek=0;
 Screens.date = {
   html(){const d=Store.s.booking.draft;
-    const days=[['Wed','24'],['Thu','25'],['Fri','26'],['Sat','27'],['Sun','28'],['Mon','29'],['Tue','30']];
+    const days=DEMO_WEEKS[_dateWeek]||DEMO_WEEKS[0];
+    const mon=_dateWeek===0?'December 2026':'Dec / Jan 2027';
   return H`${C.header('Select travel date')}
     <div class="scroll pad pb-safe">
       <div class="steps" style="margin-top:6px;"><i class="on"></i><i></i><i></i><i></i></div>
       <p class="hint">Step 1 of 4 · Date</p>
-      <div class="section-h"><h3>December 2026</h3><div class="card-row" style="gap:6px"><button class="iconbtn" style="width:34px;height:34px"><i data-lucide="chevron-left"></i></button><button class="iconbtn" style="width:34px;height:34px"><i data-lucide="chevron-right"></i></button></div></div>
+      <div class="section-h"><h3>${mon}</h3><div class="card-row" style="gap:6px"><button class="iconbtn" style="width:34px;height:34px" onclick="_dateWeek=0;App.render('date','none')"><i data-lucide="chevron-left"></i></button><button class="iconbtn" style="width:34px;height:34px" onclick="_dateWeek=1;App.render('date','none')"><i data-lucide="chevron-right"></i></button></div></div>
       <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;">
-        ${days.map((dd,i)=>`<button class="chip ${i===1?'on':''}" style="flex-direction:column;padding:12px 4px;" onclick="document.querySelectorAll('.cal').forEach(c=>c.classList.remove('on'));this.classList.add('on');Store.s.booking.draft.date='${dd[0]}, ${dd[1]} Dec';Store.save()">
-          <span style="font-size:11px;opacity:.7">${dd[0]}</span><span style="font-size:18px;font-weight:700">${dd[1]}</span></button>`).join('').replace(/class="chip/g,'class="cal chip')}
+        ${days.map(dd=>{const lbl=`${dd[0]}, ${dd[1]} ${_dateWeek===1&&+dd[1]<10?'Jan':'Dec'}`;const on=d.date===lbl;
+          return `<button class="cal chip ${on?'on':''}" style="flex-direction:column;padding:12px 4px;" onclick="document.querySelectorAll('.cal').forEach(c=>c.classList.remove('on'));this.classList.add('on');Store.s.booking.draft.date='${lbl}';Store.save()">
+          <span style="font-size:11px;opacity:.7">${dd[0]}</span><span style="font-size:18px;font-weight:700">${dd[1]}</span></button>`;}).join('')}
       </div>
       <div class="card" style="margin-top:18px;">
-        <div class="card-row"><i data-lucide="info" style="width:18px;color:var(--gold)"></i><span class="hint" style="flex:1">Flights operate 06:00–23:00. Weather holds may apply — all data is demo.</span></div>
+        <div class="card-row"><i data-lucide="info" style="width:18px;color:var(--gold)"></i><span class="hint" style="flex:1">Selected: <b>${d.date}</b> · Flights operate 06:00–23:00 (demo).</span></div>
       </div>
     </div>
     <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('time')">Next: departure time</button></div>`;
@@ -1455,14 +1625,15 @@ Screens.date = {
 };
 
 Screens.time = {
-  html(){const times=['08:30','09:00','09:30','10:15','11:00','12:30','14:00','16:45'];
+  html(){const d=Store.s.booking.draft;
+    const times=['08:30','09:20','09:40','10:00','10:20','11:00','12:30','14:00'];
   return H`${C.header('Departure time')}
     <div class="scroll pad pb-safe">
       <div class="steps" style="margin-top:6px;"><i class="on"></i><i class="on"></i><i></i><i></i></div>
       <p class="hint">Step 2 of 4 · Time</p>
-      <div class="section-h"><h3>Available slots</h3><span class="badge b-green"><i data-lucide="zap"></i>Live demo</span></div>
+      <div class="section-h"><h3>Available slots · ${d.date}</h3><span class="badge b-green"><i data-lucide="zap"></i>Live demo</span></div>
       <div class="grid2">
-        ${times.map((t,i)=>`<button class="chip tslot ${i===2?'on':''}" style="justify-content:space-between;padding:16px;" onclick="document.querySelectorAll('.tslot').forEach(c=>c.classList.remove('on'));this.classList.add('on');Store.s.booking.draft.time='${t}';Store.save()">
+        ${times.map((t,i)=>`<button class="chip tslot ${d.time===t?'on':''}" style="justify-content:space-between;padding:16px;" onclick="document.querySelectorAll('.tslot').forEach(c=>c.classList.remove('on'));this.classList.add('on');Store.s.booking.draft.time='${t}';Store.save()">
           <span style="font-size:16px;">${t}</span><span class="hint">${i%3===0?'3 left':'Available'}</span></button>`).join('')}
       </div>
     </div>
@@ -1497,8 +1668,9 @@ Screens.pax = {
 };
 function stepPax(n){const d=Store.s.booking.draft;d.pax=Math.max(1,Math.min(AIRCRAFT.seats,d.pax+n));Store.save();document.getElementById('paxN').textContent=d.pax;}
 
+function weightCalc(d){return Math.min(320, (d.pax||1)*75 + (d.bags||0)*7);}
 Screens.baggage = {
-  html(){const d=Store.s.booking.draft;
+  html(){const d=Store.s.booking.draft;const kg=weightCalc(d);const pct=Math.min(100,Math.round(kg/320*100));
   return H`${C.header('Baggage details')}
     <div class="scroll pad pb-safe">
       <div class="steps" style="margin-top:6px;"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
@@ -1515,68 +1687,77 @@ Screens.baggage = {
       </div>
       <div class="card" style="margin-top:12px;">
         <div class="card-row"><i data-lucide="scale" style="width:20px;color:var(--gold)"></i>
-          <div style="flex:1"><b>Total weight budget</b><div class="hint">Passengers + baggage balanced for safe flight</div></div></div>
-        <div class="progress" style="margin-top:12px;"><b style="width:64%"></b></div>
-        <div class="card-row" style="justify-content:space-between;margin-top:8px;"><span class="hint">182 kg used</span><span class="hint">320 kg max</span></div>
+          <div style="flex:1"><b>Total weight budget</b><div class="hint">${d.pax} pax + cabin bags balanced for flight</div></div></div>
+        <div class="progress" style="margin-top:12px;"><b id="bagBar" style="width:${pct}%"></b></div>
+        <div class="card-row" style="justify-content:space-between;margin-top:8px;"><span class="hint"><b id="bagKg">${kg}</b> kg used</span><span class="hint">320 kg max</span></div>
       </div>
     </div>
     <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('flightOptions')">View flight options</button></div>`;
   },
 };
-function stepBag(n){const d=Store.s.booking.draft;d.bags=Math.max(0,Math.min(6,d.bags+n));Store.save();document.getElementById('bagN').textContent=d.bags;}
+function stepBag(n){const d=Store.s.booking.draft;d.bags=Math.max(0,Math.min(6,d.bags+n));Store.save();
+  const kg=weightCalc(d);const pct=Math.min(100,Math.round(kg/320*100));
+  document.getElementById('bagN').textContent=d.bags;
+  const bk=document.getElementById('bagKg');if(bk)bk.textContent=kg;
+  const bb=document.getElementById('bagBar');if(bb)bb.style.width=pct+'%';
+}
 
+function cabinTotal(d){return d.cabin==='Hop'?d.price*(d.pax||1):d.price;}
 Screens.flightOptions = {
-  html(){const d=Store.s.booking.draft; const f=vpBy(d.from), t=vpBy(d.to);
-    if(!d.cabin){d.cabin='Hop';d.fareClass='Shared';d.price=320;Store.save();}
+  html(){const d=Store.s.booking.draft; const f=vpBy(d.from), t=vpBy(d.to); const rm=routeMeta(d.from,d.to);
+    if(!d.cabin){d.cabin='Hop';d.fareClass='Shared';}
+    d.price=(d.cabin==='Solo'?rm.solo:rm.hop);
+    Store.save();
     const cabins=[
-      {k:'Hop',cls:'Shared',p:320,sub:'4 seats',ic:'users-round'},
-      {k:'Solo',cls:'Private',p:890,sub:'Whole cabin',ic:'crown'},
+      {k:'Hop',cls:'Shared',p:rm.hop,unit:'per seat · ×'+(d.pax||1),sub:AIRCRAFT.seats+' seats',ic:'users-round'},
+      {k:'Solo',cls:'Private',p:rm.solo,unit:'whole cabin',sub:'Up to '+AIRCRAFT.seats+' seats',ic:'crown'},
     ];
-    const times=[['09:20','2 left'],['09:40','4 left'],['10:00','3 left'],['10:20','4 left']];
-  return H`${C.header(f.name.split(' ')[0]+' → '+t.name.split(' ')[0], {sub:'Today · 11 min · 34 km'})}
+    const baseTimes=['09:20','09:40','10:00','10:20'];
+    const times=baseTimes.includes(d.time)?baseTimes:[d.time,...baseTimes.slice(0,3)];
+  return H`${C.header(f.name.split(' ')[0]+' → '+t.name.split(' ')[0], {sub:`${d.date} · ${rm.min} min · ${rm.km} km · ${d.pax} pax`})}
     <div class="scroll pad pb-safe">
       <div class="lbl-eyebrow">Cabin</div>
       <div class="stagger">
       ${cabins.map(c=>`<div class="cabin ${c.k===d.cabin?'on':''}" onclick="selCabin('${c.k}','${c.cls}',${c.p},this)">
         <div class="ci"><i data-lucide="${c.ic}"></i></div>
         <div class="tx"><b>${c.cls}</b><span>${c.k} · ${c.sub}</span></div>
-        <div class="pr"><b>${money(c.p)}</b><span>per seat</span></div>
+        <div class="pr"><b>${money(c.p)}</b><span>${c.unit}</span></div>
       </div>`).join('')}
       </div>
       <div class="lbl-eyebrow">Departure</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px">
-        ${times.map((tt,i)=>`<button class="tpill ${(d.time===tt[0]||(!['09:20','10:00','10:20'].includes(d.time)&&i===1))?'on':''}" onclick="selTime('${tt[0]}',this)"><b>${tt[0]}</b><span>${tt[1]}</span></button>`).join('')}
+        ${times.map((tt,i)=>`<button class="tpill ${d.time===tt?'on':''}" onclick="selTime('${tt}',this)"><b>${tt}</b><span>${(4-i%3)} left</span></button>`).join('')}
       </div>
-      <div class="bag-note"><i data-lucide="luggage"></i>1 cabin bag + 1 personal item, up to 15 kg total.</div>
+      <div class="bag-note"><i data-lucide="luggage"></i>${d.bags} cabin bag(s) included · ${d.pax} passenger(s) · <span class="link" style="margin-left:auto" onclick="App.go('date')">Edit</span></div>
     </div>
     <div class="cta-dock">
-      <button class="btn btn-primary" onclick="goFare()">Continue · <b id="foPrice" style="font-weight:800">${money(d.price)}</b></button>
+      <button class="btn btn-primary" onclick="goFare()">Continue · <b id="foPrice" style="font-weight:800">${money(cabinTotal(d))}</b></button>
       <div class="hint" style="text-align:center;margin-top:8px">Demo data · not a real fare</div>
     </div>`;
   },
 };
 function selCabin(k,cls,p,el){const d=Store.s.booking.draft;d.cabin=k;d.fareClass=cls;d.price=p;Store.save();
   document.querySelectorAll('.cabin').forEach(e=>e.classList.remove('on'));if(el)el.classList.add('on');
-  const fp=document.getElementById('foPrice');if(fp)fp.textContent=money(p);}
+  const fp=document.getElementById('foPrice');if(fp)fp.textContent=money(cabinTotal(d));}
 function selTime(t,el){Store.s.booking.draft.time=t;Store.save();
   document.querySelectorAll('.tpill').forEach(e=>e.classList.remove('on'));if(el)el.classList.add('on');}
 function goFare(){const d=Store.s.booking.draft;if(!d.time)d.time='09:40';Store.save();App.go('flightDetails');}
 
 Screens.flightDetails = {
-  html(){const d=Store.s.booking.draft;
+  html(){const d=Store.s.booking.draft;const rm=routeMeta(d.from,d.to);
   return H`${C.header('Flight details')}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="margin:6px 0 12px;">
         <div class="card-row" style="justify-content:space-between;margin-bottom:14px;">
           <span class="badge b-gold">${evtolMark(24,'currentColor')}${d.fareClass}</span>${C.demo()}</div>
-        <div class="routeviz"><div class="node"><b>${d.from}</b><span>${d.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${d.to}</b><span>${addMin(d.time,11)}</span></div></div>
+        <div class="routeviz"><div class="node"><b>${d.from}</b><span>${d.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${d.to}</b><span>${addMin(d.time,rm.min)}</span></div></div>
       </div>
       <div class="card">
-        <div class="kv"><span class="muted">Date</span><b>${d.date}</b></div>
-        <div class="kv"><span class="muted">Aircraft</span><b>${AIRCRAFT.model}</b></div>
-        <div class="kv"><span class="muted">Registration</span><b>${AIRCRAFT.id} (demo)</b></div>
-        <div class="kv"><span class="muted">Passengers</span><b>${d.pax}</b></div>
-        <div class="kv"><span class="muted">Cabin bags</span><b>${d.bags}</b></div>
+        <div class="kv tap" style="cursor:pointer" onclick="App.go('date')"><span class="muted">Date &amp; time</span><b>${d.date} · ${d.time} <span class="link" style="font-size:11px">Edit</span></b></div>
+        <div class="kv"><span class="muted">Flight time</span><b>${rm.min} min (${rm.km} km)</b></div>
+        <div class="kv"><span class="muted">Aircraft</span><b>${AIRCRAFT.model} (${AIRCRAFT.id})</b></div>
+        <div class="kv tap" style="cursor:pointer" onclick="App.go('pax')"><span class="muted">Passengers</span><b>${d.pax} <span class="link" style="font-size:11px">Edit</span></b></div>
+        <div class="kv tap" style="cursor:pointer" onclick="App.go('baggage')"><span class="muted">Cabin bags</span><b>${d.bags} <span class="link" style="font-size:11px">Edit</span></b></div>
         <div class="kv"><span class="muted">Pilot</span><b>${Store.s.pilot.name}</b></div>
       </div>
       <div class="section-h"><h3>What's included</h3></div>
@@ -1587,41 +1768,67 @@ Screens.flightDetails = {
     <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('fare')">Continue to fare</button></div>`;
   },
 };
-function addMin(t,m){let[h,mm]=t.split(':').map(Number);mm+=m;h+=Math.floor(mm/60);mm%=60;return `${String(h).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;}
+function addMin(t,m){let[h,mm]=(t||'09:40').split(':').map(Number);mm+=m;h=(h+Math.floor(mm/60))%24;mm%=60;return `${String(h).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;}
 
+function fareTotals(d){
+  const base=cabinTotal(d);
+  const port=35;
+  let disc=0;
+  if(d.promoCode==='SKY10')disc=Math.round(base*0.10);
+  else if(d.promoCode==='SKYPORT')disc=35;
+  const sub=Math.max(0, base+port-disc);
+  const vat=Math.round(sub*0.05);
+  return {base, port, disc, vat, total:sub+vat};
+}
 Screens.fare = {
-  html(){const d=Store.s.booking.draft;const base=d.price;const port=35;const vat=Math.round((base+port)*0.05);const total=base+port+vat;
+  html(){const d=Store.s.booking.draft;const ft=fareTotals(d);
   return H`${C.header('Fare breakdown')}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="margin-top:6px;">
-        <div class="kv"><span class="muted">${d.fareClass} fare</span><b>${money(base)}</b></div>
-        <div class="kv"><span class="muted">Vertiport fee</span><b>${money(port)}</b></div>
-        <div class="kv"><span class="muted">VAT (5%)</span><b>${money(vat)}</b></div>
-        <div class="kv"><span class="muted">Promo · SKY10</span><b style="color:var(--success)">− AED 0</b></div>
-        <div class="total-row"><span style="font-weight:700">Total</span><b>${money(total)}</b></div>
+        <div class="kv"><span class="muted">${d.fareClass} fare ${d.cabin==='Hop'?'(×'+d.pax+')':''}</span><b>${money(ft.base)}</b></div>
+        <div class="kv"><span class="muted">Vertiport fee</span><b>${money(ft.port)}</b></div>
+        <div class="kv"><span class="muted">VAT (5%)</span><b>${money(ft.vat)}</b></div>
+        <div class="kv"><span class="muted">Promo${d.promoCode?' · '+d.promoCode:''}</span><b style="color:var(--success)">${ft.disc?('− '+money(ft.disc)):'− AED 0'}</b></div>
+        <div class="total-row"><span style="font-weight:700">Total</span><b>${money(ft.total)}</b></div>
       </div>
-      <div class="input" style="margin-top:14px;"><i data-lucide="tag"></i><input placeholder="Add promo code"><button class="btn-sm btn-ghost" onclick="App.toast('Code applied','Demo discount')">Apply</button></div>
-      <div class="card" style="margin-top:12px;"><div class="card-row"><i data-lucide="receipt" style="width:18px;color:var(--gold)"></i><span class="hint" style="flex:1">Charged in AED. Amounts shown are demo values, not a real transaction.</span></div></div>
+      <div class="input" style="margin-top:14px;"><i data-lucide="tag"></i><input id="promoIn" value="${d.promoCode||''}" placeholder="Try SKY10 or SKYPORT"><button class="btn-sm btn-ghost" onclick="applyPromo()">Apply</button></div>
+      <div class="card" style="margin-top:12px;"><div class="card-row"><i data-lucide="receipt" style="width:18px;color:var(--gold)"></i><span class="hint" style="flex:1">Use <b>SKY10</b> (10% off) or <b>SKYPORT</b> (AED 35 off). Demo values only.</span></div></div>
     </div>
-    <div class="cta-dock"><button class="btn btn-gold" onclick="App.go('payment')"><i data-lucide="credit-card"></i>Pay ${money(total)}</button></div>`;
+    <div class="cta-dock"><button class="btn btn-gold" onclick="App.go('payment')"><i data-lucide="credit-card"></i>Pay ${money(ft.total)}</button></div>`;
   },
 };
+function applyPromo(){
+  const val=(document.getElementById('promoIn')?.value||'').trim().toUpperCase();
+  const d=Store.s.booking.draft;
+  if(val==='SKY10'||val==='SKYPORT'){
+    d.promoCode=val;Store.save();
+    App.toast('Promo applied',val==='SKY10'?'10% discount applied':'AED 35 discount applied');
+    App.render('fare','none');
+  }else if(!val){
+    d.promoCode='';Store.save();
+    App.render('fare','none');
+  }else{
+    App.toast('Invalid code','Try SKY10 or SKYPORT (demo)','warn');
+  }
+}
 
 Screens.payment = {
-  html(){
+  html(){const d=Store.s.booking.draft;const sel=d.paymentMethod||'Visa •••• 4821';
+    const methods=[['Apple Pay','apple'],['Google Pay','wallet'],['Pay with wallet','coins']];
   return H`${C.header('Payment method')}
     <div class="scroll pad pb-safe">
       <div class="section-h" style="margin-top:4px;"><h3>Saved cards</h3></div>
-      <div class="card tap" style="border-color:var(--gold);margin-bottom:10px;">
+      <div class="card tap" onclick="selPayMethod('Visa •••• 4821')" style="border-color:${sel==='Visa •••• 4821'?'var(--gold)':'var(--border)'};margin-bottom:10px;">
         <div class="card-row"><div class="ic" style="width:42px;height:42px;background:linear-gradient(135deg,var(--blue),#1E4E8C);border-radius:10px;display:grid;place-items:center;"><i data-lucide="credit-card" style="color:var(--gold)"></i></div>
-        <div class="tx" style="flex:1"><b>Visa •••• 4821</b><span class="hint">Expires 09/28</span></div><i data-lucide="check-circle-2" style="color:var(--gold)"></i></div>
+        <div class="tx" style="flex:1"><b>Visa •••• 4821</b><span class="hint">Expires 09/28</span></div>${sel==='Visa •••• 4821'?'<i data-lucide="check-circle-2" style="color:var(--gold)"></i>':'<i data-lucide="chevron-right" style="color:var(--text-2)"></i>'}</div>
       </div>
-      ${['Apple Pay','Google Pay','Pay with wallet'].map((m,i)=>`<div class="card tap card-row" style="margin-bottom:10px;"><div class="ic" style="width:42px;height:42px;background:var(--bg-2);border-radius:10px;display:grid;place-items:center;"><i data-lucide="${['apple','wallet','coins'][i]}" style="color:var(--text-2)"></i></div><div class="tx" style="flex:1"><b>${m}</b></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
-      <button class="btn btn-ghost" style="margin-top:6px;"><i data-lucide="plus"></i>Add new card</button>
+      ${methods.map(([m,ic])=>`<div class="card tap card-row" onclick="selPayMethod('${m}')" style="margin-bottom:10px;border-color:${sel===m?'var(--gold)':'var(--border)'}"><div class="ic" style="width:42px;height:42px;background:var(--bg-2);border-radius:10px;display:grid;place-items:center;"><i data-lucide="${ic}" style="color:${sel===m?'var(--gold)':'var(--text-2)'}"></i></div><div class="tx" style="flex:1"><b>${m}</b></div>${sel===m?'<i data-lucide="check-circle-2" style="color:var(--gold)"></i>':'<i data-lucide="chevron-right" style="color:var(--text-2)"></i>'}</div>`).join('')}
+      <button class="btn btn-ghost" style="margin-top:6px;" onclick="App.toast('Saved cards','Visa •••• 4821 ready (demo)','info')"><i data-lucide="plus"></i>Add new card</button>
     </div>
-    <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('payProcessing')">Confirm & pay</button></div>`;
+    <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('payProcessing')">Confirm &amp; pay · ${money(fareTotals(d).total)}</button></div>`;
   },
 };
+function selPayMethod(m){Store.s.booking.draft.paymentMethod=m;Store.save();App.render('payment','none');}
 
 Screens.payProcessing = {
   html(){return H`
@@ -1632,13 +1839,21 @@ Screens.payProcessing = {
     </div>`;
   },
   onMount(){setTimeout(()=>{
-    // create confirmed booking + push to pilot assignment (shared state)
-    const d=Store.s.booking.draft;
-    Store.s.booking.confirmed={ref:'SKY'+Math.floor(1000+Math.random()*9000),from:d.from,to:d.to,date:d.date,time:d.time,pax:d.pax,bags:d.bags,fareClass:d.fareClass,price:d.price,seat:'1A'};
-    Store.s.flight={status:'scheduled',boarding:'not-started',manifestCheckedIn:false,baggageVerified:false,progress:0};
+    const d=Store.s.booking.draft;const ft=fareTotals(d);const rm=routeMeta(d.from,d.to);
+    Store.s.booking.confirmed={
+      ref:'SKY'+Math.floor(1000+Math.random()*9000),
+      from:d.from,to:d.to,date:d.date,time:d.time,pax:d.pax,bags:d.bags,
+      cabin:d.cabin,fareClass:d.fareClass,price:ft.base,baseUnit:d.price,
+      promoCode:d.promoCode,promoDiscount:ft.disc,totalPaid:ft.total,
+      paymentMethod:d.paymentMethod||'Visa •••• 4821',
+      durationMin:rm.min,km:rm.km,seat:'1A'
+    };
+    Store.s.flight={status:'scheduled',boarding:'not-started',manifestCheckedIn:false,baggageVerified:false,progress:0,pilotAccepted:false,pilotDeclined:false,shuttleRebooked:false};
+    Store.s.checklist={preflight:[],postflight:[]};
+    Store.s.notifications.pilotRead=false;
     Store.save();
     if(App.current==='payProcessing')App.go('matching',true);
-  },1900);},
+  },1600);},
 };
 
 /* ---------- SCAN TO BOOK (simulated QR — DEMO) ---------- */
@@ -1683,11 +1898,16 @@ Screens.scan = {
         const dt=document.getElementById('scanDetectTxt'); if(dt)dt.textContent=port.name+' · '+port.code;
         const d=document.getElementById('scanDetect'); if(d)d.classList.add('show'); }
       if(window.lucide)lucide.createIcons();
-      Store.s.booking.draft.from=port.code; Store.save();
-      App.toast('Pickup set',port.name+' (demo scan)','success');
-      setTimeout(function(){ if(App.current==='scan')App.go('matching',true); },1200);
+      const dr=Store.s.booking.draft;
+      if(dr.to===port.code){
+        const alt=VERTIPORTS.find(v=>v.code!==port.code);
+        if(alt)dr.to=alt.code;
+      }
+      dr.from=port.code; Store.save();
+      App.toast('Pickup set',port.name+' — choose destination','success');
+      setTimeout(function(){ if(App.current==='scan')App.go('destination',true); },1100);
     }
-    clearTimeout(window._scanT); window._scanT=setTimeout(lock,2200);
+    clearTimeout(window._scanT); window._scanT=setTimeout(lock,1900);
   },
 };
 
@@ -1723,9 +1943,9 @@ Screens.matching = {
   onMount(){
     /* finalize the booking (idempotent) + sync to pilot assignment */
     if(!Store.s.booking.confirmed){
-      const d=Store.s.booking.draft;
-      Store.s.booking.confirmed={ref:'SKY'+Math.floor(1000+Math.random()*9000),from:d.from,to:d.to,date:d.date,time:d.time,pax:d.pax,bags:d.bags,fareClass:d.fareClass,price:d.price,seat:'1A'};
-      Store.s.flight={status:'scheduled',boarding:'not-started',manifestCheckedIn:false,baggageVerified:false,progress:0};
+      const d=Store.s.booking.draft;const ft=fareTotals(d);const rm=routeMeta(d.from,d.to);
+      Store.s.booking.confirmed={ref:'SKY'+Math.floor(1000+Math.random()*9000),from:d.from,to:d.to,date:d.date,time:d.time,pax:d.pax,bags:d.bags,cabin:d.cabin,fareClass:d.fareClass,price:ft.base,promoCode:d.promoCode,promoDiscount:ft.disc,totalPaid:ft.total,paymentMethod:d.paymentMethod||'Visa •••• 4821',durationMin:rm.min,km:rm.km,seat:'1A'};
+      Store.s.flight={status:'scheduled',boarding:'not-started',manifestCheckedIn:false,baggageVerified:false,progress:0,pilotAccepted:false,pilotDeclined:false,shuttleRebooked:false};
       Store.save();
     }
     const $=window.jQuery;
@@ -1767,7 +1987,9 @@ Screens.matching = {
 };
 
 Screens.confirmation = {
-  html(){const b=ensureBooking();
+  html(){const b=ensureBooking();const f=Store.s.flight;const rm=routeMeta(b.from,b.to);
+    const pilotSyncText=f.pilotDeclined?'Reassigning standby pilot…':f.pilotAccepted?'Accepted by pilot ✓':'Sent to pilot (awaiting confirm)';
+    const pilotSyncColor=f.pilotDeclined?'var(--warning)':f.pilotAccepted?'var(--success)':'var(--blue)';
   return H`
     <div class="scroll pad" style="text-align:center;display:flex;flex-direction:column;">
       <div class="ph fade-up" style="height:150px;margin:0 -20px;display:grid;place-items:center;background-image:linear-gradient(180deg,rgba(10,22,44,.12),rgba(10,22,44,.3)),url('${IMG.aircraft}');background-size:cover;background-position:center"></div>
@@ -1776,40 +1998,47 @@ Screens.confirmation = {
         <h1 class="title-lg" style="margin-top:22px;">Booking confirmed!</h1>
         <p class="muted" style="margin-top:10px;">Your flying taxi is reserved.<br>Reference <b style="color:var(--gold)">${b.ref}</b></p>
         <div class="card" style="margin-top:22px;width:100%;text-align:left;">
-          <div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,11)}</span></div></div>
+          <div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,rm.min)}</span></div></div>
           <div class="divider"></div>
           <div class="kv"><span class="muted">Date</span><b>${b.date}</b></div>
           <div class="kv"><span class="muted">Seat</span><b>${b.seat} · ${b.pax} pax</b></div>
-          <div class="kv"><span class="muted">Synced to pilot</span><b style="color:var(--success)">Yes ✓ (demo)</b></div>
+          <div class="kv"><span class="muted">Pilot status</span><b style="color:${pilotSyncColor}">${pilotSyncText}</b></div>
         </div>
       </div>
       <div class="pb-safe" style="padding:16px 0 30px;">
         <button class="btn btn-primary" style="margin-bottom:12px;" onclick="App.go('bookingDetails')">View booking</button>
-        <button class="btn btn-ghost" onclick="App.go('home')">Back to home</button>
+        <button class="btn btn-ghost" onclick="App.switchTab('home')">Back to home</button>
       </div>
     </div>`;
   },
 };
 
 /* ---------- PASSENGER: BOOKINGS + JOURNEY ---------- */
+let _bookingTab='upcoming';
 Screens.bookings = {
   tab:{app:'passenger',active:'bookings'},
-  html(){const b=Store.s.booking.confirmed;
+  html(){const b=Store.s.booking.confirmed;const hist=Store.s.booking.history||[];
   return H`${C.header('My bookings', {back:false})}
-    <div class="seg pad" style="margin:0 20px 14px;"><button class="on">Upcoming</button><button onclick="App.toast('No past trips','Demo account','info')">Past</button></div>
+    <div class="seg pad" style="margin:0 20px 14px;"><button class="${_bookingTab==='upcoming'?'on':''}" onclick="_bookingTab='upcoming';App.render('bookings','none')">Upcoming</button><button class="${_bookingTab==='past'?'on':''}" onclick="_bookingTab='past';App.render('bookings','none')">Past${hist.length?' ('+hist.length+')':''}</button></div>
     <div class="scroll pad pb-nav">
-      ${b?bookingCard(b):`<div class="empty"><div class="ic"><i data-lucide="ticket"></i></div><b>No bookings yet</b><p class="hint" style="margin-top:6px">Book your first flying taxi.</p><button class="btn btn-primary btn-sm" style="margin:16px auto 0;width:auto;" onclick="App.go('home')">Book a flight</button></div>`}
+      ${_bookingTab==='upcoming'
+        ?(b?bookingCard(b):`<div class="empty"><div class="ic"><i data-lucide="ticket"></i></div><b>No upcoming trips</b><p class="hint" style="margin-top:6px">Book your first flying taxi.</p><button class="btn btn-primary btn-sm" style="margin:16px auto 0;width:auto;" onclick="App.switchTab('home')">Book a flight</button></div>`)
+        :(hist.length?hist.slice().reverse().map(t=>{const rm=routeMeta(t.from,t.to);
+          return `<div class="card" style="margin-bottom:12px"><div class="card-row" style="justify-content:space-between;margin-bottom:10px"><span class="badge b-grey"><i data-lucide="ticket"></i>${t.ref}</span>${C.badge('completed')}</div><div class="routeviz"><div class="node"><b>${t.from}</b><span>${t.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${t.to}</b><span>~${rm.min} min</span></div></div><div class="divider"></div><div class="card-row" style="justify-content:space-between"><span class="hint">${t.date}</span><b>${money(t.totalPaid||t.price||280)}</b></div></div>`;}).join('')
+          :`<div class="empty"><div class="ic"><i data-lucide="history"></i></div><b>No past trips yet</b><p class="hint" style="margin-top:6px">Completed flights appear here.</p></div>`)
+      }
     </div>`;
   },
 };
 
 Screens.bookingDetails = {
-  html(){const b=Store.s.booking.confirmed;if(!b)return Screens.bookings.html();const f=Store.s.flight;
+  html(){const b=Store.s.booking.confirmed;if(!b)return Screens.bookings.html();const f=Store.s.flight;const rm=routeMeta(b.from,b.to);
+  const pilotNote=f.pilotDeclined?'Standby crew dispatch (re-assigning)':f.pilotAccepted?'Accepted · ★ '+Store.s.pilot.rating:'Your pilot · ★ '+Store.s.pilot.rating;
   return H`${C.header('Booking details', {action:`<button class="iconbtn" onclick="App.sheet(shareSheet())"><i data-lucide="share-2"></i></button>`})}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="margin-top:4px;">
-        <div class="card-row" style="justify-content:space-between;margin-bottom:12px;"><span class="badge b-gold"><i data-lucide="ticket"></i>${b.ref}</span>${C.badge(f.status)}</div>
-        <div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,11)}</span></div></div>
+        <div class="card-row" style="justify-content:space-between;margin-bottom:12px;"><span class="badge b-gold"><i data-lucide="ticket"></i>${b.ref}</span>${f.shuttleRebooked?'<span class="badge b-blue"><i data-lucide="car-front"></i>Ground shuttle</span>':C.badge(f.status)}</div>
+        <div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,rm.min)}</span></div></div>
       </div>
       <!-- live journey tracker -->
       <div class="card" style="margin-top:12px;">
@@ -1817,7 +2046,7 @@ Screens.bookingDetails = {
         ${journeySteps(f)}
       </div>
       <div class="card" style="margin-top:12px;">
-        <div class="lrow" style="border:none;padding:6px 0;"><div class="avatar gold" style="width:42px;height:42px;font-size:13px">${Store.s.pilot.initials}</div><div class="tx"><b>${Store.s.pilot.name}</b><span>Your pilot · ★ ${Store.s.pilot.rating}</span></div><button class="iconbtn" onclick="App.toast('Calling pilot','Demo only','info')"><i data-lucide="phone"></i></button></div>
+        <div class="lrow" style="border:none;padding:6px 0;"><div class="avatar gold" style="width:42px;height:42px;font-size:13px">${Store.s.pilot.initials}</div><div class="tx"><b>${f.pilotDeclined?'Dispatch Standby Crew':Store.s.pilot.name}</b><span style="${f.pilotDeclined?'color:var(--warning)':''}">${pilotNote}</span></div><button class="iconbtn" onclick="App.toast('Calling pilot','Demo only','info')"><i data-lucide="phone"></i></button></div>
       </div>
       <div class="card tap card-row" style="margin-top:12px;" onclick="App.go('flightHold')"><div class="ic" style="color:var(--gold)"><i data-lucide="cloud-sun"></i></div><div class="tx" style="flex:1"><b>Flying conditions</b><span class="hint">Wind, visibility and ceiling vs limits</span></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>
     </div>
@@ -1857,13 +2086,19 @@ Screens.checkin = {
 };
 function doCheckin(){Store.s.flight.manifestCheckedIn=true;Store.save();App.toast('Checked in','Added to pilot manifest ✓');App.go('boardingPass');}
 
+function qrBit(ref,idx){
+  let h=0;const s=String(ref||'SKY2910');
+  for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+  const x=((h^(idx*2654435761))>>>0)%100;
+  return x>46;
+}
 Screens.boardingPass = {
-  html(){const b=ensureBooking(); const f=vpBy(b.from), t=vpBy(b.to);
+  html(){const b=ensureBooking(); const f=vpBy(b.from), t=vpBy(b.to); const rm=routeMeta(b.from,b.to);
     const flt='AL '+(b.ref.replace(/\D/g,'').slice(-3)||'214');
     const nm=Store.s.user.name.split(' '); const pass=nm[0]+(nm[1]?' '+nm[1][0]+'.':'');
   return H`
     <div class="appbar"><button class="iconbtn" onclick="App.back()"><i data-lucide="chevron-left"></i></button>
-      <div style="flex:1;display:flex;justify-content:flex-end"><span class="boards-pill"><i data-lucide="clock"></i>Boards in 12:40</span></div></div>
+      <div style="flex:1;display:flex;justify-content:flex-end"><span class="boards-pill"><i data-lucide="clock"></i>Boards ${addMin(b.time,-15)}</span></div></div>
     <div class="scroll pad pb-safe">
       <div class="bp-card fade-up">
         <div class="bp-head">
@@ -1876,18 +2111,18 @@ Screens.boardingPass = {
         </div>
         <div class="bp-notch"></div>
         <div class="bp-grid">
-          ${[['Flight',flt],['Pad','Gate V2'],['Departs',b.time],['Passenger',pass],['Boarding',addMin(b.time,-15)],['Arrives',addMin(b.time,11)]].map(x=>`<div class="f"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}
+          ${[['Flight',flt],['Pad','Gate V2'],['Departs',b.time],['Passenger',pass],['Boarding',addMin(b.time,-15)],['Arrives',addMin(b.time,rm.min)]].map(x=>`<div class="f"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}
         </div>
         <div class="bp-qr">
           <div class="box"><div class="grid">
-            ${Array.from({length:441}).map(()=>`<i style="background:${Math.random()>0.46?'#0B1A33':'transparent'}"></i>`).join('')}
+            ${Array.from({length:441}).map((_,idx)=>`<i style="background:${qrBit(b.ref,idx)?'#0B1A33':'transparent'}"></i>`).join('')}
           </div></div>
           <div class="cap">Scan at the pad gate · ${b.ref} · DEMO</div>
         </div>
       </div>
     </div>
     <div class="cta-dock"><div style="display:flex;gap:11px">
-      <button class="btn btn-ghost" style="flex:1" onclick="App.go('directions')"><i data-lucide="share"></i>Share</button>
+      <button class="btn btn-ghost" style="flex:1" onclick="App.go('directions')"><i data-lucide="navigation"></i>Directions</button>
       <button class="btn btn-gold" style="flex:1.3" onclick="App.toast('Added to wallet','Boarding pass saved (demo)');App.go('boardingStatus')"><i data-lucide="wallet"></i>Add to wallet</button>
     </div></div>`;
   },
@@ -1915,7 +2150,7 @@ Screens.directions = {
 Screens.boardingStatus = {
   html(){const f=Store.s.flight;
     const state=f.boarding;
-  return H`${C.header('Boarding status', {action:`<button class="iconbtn" onclick="App.go('bookingDetails')"><i data-lucide="x"></i></button>`})}
+  return H`${C.header('Boarding status', {action:`<button class="iconbtn" onclick="if(App.history.length){App.back();}else{App.go('bookingDetails',true);}"><i data-lucide="x"></i></button>`})}
     <div class="scroll pad pb-safe" style="text-align:center;">
       <div class="fade-up" style="margin:24px 0;">
         <div class="avatar ${state==='boarded'?'gold':''}" style="width:96px;height:96px;margin:0 auto 18px;${state==='not-started'?'background:var(--bg-2)':''}"><i data-lucide="${state==='boarded'?'check':state==='boarding'?'door-open':'clock'}" style="width:42px;height:42px"></i></div>
@@ -1924,16 +2159,19 @@ Screens.boardingStatus = {
         <div style="margin-top:14px">${C.badge(f.status)}</div>
       </div>
       <div class="card" style="text-align:left;">
-        <div class="card-row"><i data-lucide="radio" style="width:18px;color:var(--gold)"></i><span class="hint" style="flex:1">This updates live when your pilot changes status. Switch to the <b style="color:var(--gold)">Pilot</b> role to drive it (demo).</span></div>
+        <div class="card-row"><i data-lucide="radio" style="width:18px;color:var(--gold)"></i><span class="hint" style="flex:1">This updates live when your pilot changes status. Switch to the <b style="color:var(--gold)">Pilot</b> role to drive it, or simulate below (demo).</span></div>
       </div>
-      ${f.status==='in-flight'?`<button class="btn btn-primary" style="margin-top:16px" onclick="App.go('tracking')"><i data-lucide="radar"></i>Track live flight</button>`:''}
+      ${f.status==='in-flight'
+        ?`<button class="btn btn-primary" style="margin-top:16px" onclick="App.go('tracking')"><i data-lucide="radar"></i>Track live flight</button>`
+        :`<div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-ghost" style="flex:1" onclick="App.go('bookingDetails',true)">Booking details</button><button class="btn btn-gold" style="flex:1.2" onclick="simTakeoff()"><i data-lucide="plane-takeoff"></i>Simulate takeoff</button></div>`}
     </div>`;
   },
 };
+function simTakeoff(){Store.s.flight.boarding='boarded';Store.s.flight.status='in-flight';Store.save();App.go('tracking');}
 
 Screens.tracking = {
   lightbg:false,
-  html(){const b=ensureBooking(); const f=vpBy(b.from), t=vpBy(b.to);
+  html(){const b=ensureBooking(); const f=vpBy(b.from), t=vpBy(b.to); const rm=routeMeta(b.from,b.to);
     const flt='AL '+(b.ref.replace(/\D/g,'').slice(-3)||'214');
   return H`
     <div style="position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden;">
@@ -1946,8 +2184,8 @@ Screens.tracking = {
       <div class="trk-sheet">
         <div class="grab"></div>
         <div class="trk-time">
-          <div><div class="lbl">Arriving at ${t.name.split(' ')[0]}</div><div class="big" id="trkEta">${addMin(b.time,11)}</div></div>
-          <div style="text-align:right"><div class="lbl">Remaining</div><div class="rem"><span id="trkRem">5</span> min</div></div>
+          <div><div class="lbl">Arriving at ${t.name.split(' ')[0]}</div><div class="big" id="trkEta">${addMin(b.time,rm.min)}</div></div>
+          <div style="text-align:right"><div class="lbl">Remaining</div><div class="rem"><span id="trkRem">${Math.max(2,Math.round(rm.min*0.45))}</span> min</div></div>
         </div>
         <div class="progress" style="margin-top:14px"><b id="trackBar" style="width:55%"></b></div>
         <div class="trk-phases"><span>Takeoff</span><span class="on" id="trkPhase">Cruise</span><span>Landing</span></div>
@@ -1960,6 +2198,7 @@ Screens.tracking = {
     </div>`;
   },
   onMount(){
+    const b=ensureBooking();const rm=routeMeta(b.from,b.to);const startRem=Math.max(2,Math.round(rm.min*0.45));
     let p=55;const bar=document.getElementById('trackBar');const craft=document.getElementById('trackCraft');
     const rem=document.getElementById('trkRem');const phase=document.getElementById('trkPhase');
     clearInterval(window._trk);
@@ -1967,26 +2206,39 @@ Screens.tracking = {
       p+=4;if(p>100){p=100;clearInterval(window._trk);}
       if(bar)bar.style.width=p+'%';
       if(craft){craft.style.left=(28+(p-55)/45*34)+'%';craft.style.top=(30+(p-55)/45*36)+'%';}
-      if(rem)rem.textContent=Math.max(0,Math.round(5*(1-(p-55)/45)));
+      if(rem)rem.textContent=Math.max(0,Math.round(startRem*(1-(p-55)/45)));
       if(phase)phase.textContent=p>=92?'Landing':'Cruise';
       if(p>=100){Store.s.flight.status='landed';Store.save();setTimeout(()=>{if(App.current==='tracking')App.go('completed');},900);}
     },700);
   },
 };
 
+function archiveFinishedTrip(){
+  const b=Store.s.booking.confirmed;
+  if(b){
+    if(!Array.isArray(Store.s.booking.history))Store.s.booking.history=[];
+    if(!Store.s.booking.history.some(x=>x.ref===b.ref)){
+      Store.s.booking.history.push(Object.assign({},b,{status:'completed'}));
+    }
+    Store.s.booking.confirmed=null;
+    Store.s.flight={status:'scheduled',boarding:'not-started',manifestCheckedIn:false,baggageVerified:false,progress:0,pilotAccepted:false,pilotDeclined:false,shuttleRebooked:false};
+    Store.s.checklist={preflight:[],postflight:[]};
+    Store.save();
+  }
+}
+
 Screens.completed = {
-  html(){const b=ensureBooking(); const t=vpBy(b.to);
-    Store.s.flight.status='completed';Store.save();
+  html(){const b=ensureBooking(); const t=vpBy(b.to); const rm=routeMeta(b.from,b.to);
   return H`
     <div class="scroll pad pb-safe">
       <div class="pt-bar" style="text-align:center;padding-top:72px">
         <div class="arr-check fade-up"><i data-lucide="check"></i></div>
         <h1 class="title-lg" style="margin-top:20px">You have arrived.</h1>
-        <p class="muted" style="margin-top:8px">${t.name} · Gate V2 · ${addMin(b.time,11)}</p>
+        <p class="muted" style="margin-top:8px">${t.name} · Gate V2 · ${addMin(b.time,rm.min)}</p>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-top:22px">
-        <div class="statbox"><b>11 min</b><span>Flight time</span></div>
-        <div class="statbox"><b>38 min</b><span>Saved*</span></div>
+        <div class="statbox"><b>${rm.min} min</b><span>Flight time</span></div>
+        <div class="statbox"><b>${rm.min*3+5} min</b><span>Saved*</span></div>
         <div class="statbox"><b>0 g</b><span>Local CO₂</span></div>
       </div>
       <div class="section-h" style="margin-top:22px"><h3>Continue your trip</h3></div>
@@ -2008,20 +2260,24 @@ Screens.completed = {
       </div>
     </div>
     <div class="cta-dock">
-      <button class="btn btn-primary" onclick="App.toast('Trip complete','Thanks for flying (demo)');App.go('home')">Done</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-ghost" style="flex:1" onclick="App.go('receipt')"><i data-lucide="receipt"></i>Receipt</button>
+        <button class="btn btn-primary" style="flex:1.4" onclick="archiveFinishedTrip();App.toast('Trip complete','Added to Past trips');App.switchTab('home')">Done</button>
+      </div>
       <div class="hint" style="text-align:center;margin-top:8px">*Demo data</div>
     </div>`;
   },
+  onMount(){if(Store.s.flight.status!=='completed'){Store.s.flight.status='completed';Store.save();}},
 };
 
 Screens.receipt = {
-  html(){const b=ensureBooking();const base=b.price;const port=35;const vat=Math.round((base+port)*0.05);const total=base+port+vat;
+  html(){const b=ensureBooking();const base=b.price;const port=35;const disc=b.promoDiscount||0;const sub=Math.max(0,base+port-disc);const vat=Math.round(sub*0.05);const total=b.totalPaid||(sub+vat);
   return H`${C.header('Trip receipt', {action:`<button class="iconbtn" onclick="App.toast('Downloaded','PDF saved (demo)')"><i data-lucide="download"></i></button>`})}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="margin-top:6px;text-align:center;">
         <div class="eyebrow">SkyPort Dubai</div>
         <div class="title-md" style="margin:8px 0">${money(total)}</div>
-        <span class="badge b-green"><i data-lucide="check"></i>Paid · ${b.ref}</span>
+        <span class="badge b-green"><i data-lucide="check"></i>Paid · ${b.paymentMethod||'Visa •••• 4821'} · ${b.ref}</span>
       </div>
       <div class="card" style="margin-top:12px;">
         <div class="kv"><span class="muted">${b.from} → ${b.to}</span><b>${b.date}</b></div>
@@ -2029,6 +2285,7 @@ Screens.receipt = {
         <div class="divider"></div>
         <div class="kv"><span class="muted">Fare</span><b>${money(base)}</b></div>
         <div class="kv"><span class="muted">Vertiport fee</span><b>${money(port)}</b></div>
+        ${disc?`<div class="kv"><span class="muted">Promo · ${b.promoCode}</span><b style="color:var(--success)">− ${money(disc)}</b></div>`:''}
         <div class="kv"><span class="muted">VAT</span><b>${money(vat)}</b></div>
         <div class="total-row"><span style="font-weight:700">Total paid</span><b>${money(total)}</b></div>
       </div>
@@ -2051,7 +2308,7 @@ Screens.rate = {
       <div class="chips" style="justify-content:center;">${['Smooth','On time','Great pilot','Clean cabin','Easy boarding'].map(t=>`<button class="chip" onclick="this.classList.toggle('on')">${t}</button>`).join('')}</div>
       <div class="input" style="margin-top:18px;text-align:left"><i data-lucide="message-square"></i><input placeholder="Add a comment (optional)"></div>
     </div>
-    <div class="cta-dock"><button class="btn btn-gold" onclick="App.toast('Thank you!','Rating submitted');App.go('home')">Submit rating</button></div>`;
+    <div class="cta-dock"><button class="btn btn-gold" onclick="archiveFinishedTrip();App.toast('Thank you!','Rating submitted & trip saved');App.switchTab('home')">Submit rating</button></div>`;
   },
 };
 function setStars(n){document.querySelectorAll('#stars button').forEach(b=>{const s=+b.dataset.s;const on=s<=n;b.querySelector('svg').style.color=on?'var(--gold)':'var(--border)';b.querySelector('svg').style.fill=on?'var(--gold)':'none';});}
@@ -2067,27 +2324,29 @@ Screens.explore = {
       </div>
       <div class="section-h"><h3>Popular routes</h3></div>
       <div class="stagger">
-      ${[['DXB','MAR','11 min','AED 280'],['PJM','DIA','9 min','AED 310'],['DWC','DXB','14 min','AED 360']].map(r=>`<div class="card tap card-row" style="margin-bottom:10px" onclick="Store.s.booking.draft.from='${r[0]}';Store.s.booking.draft.to='${r[1]}';Store.save();App.go('map')"><div class="ic" style="width:42px;height:42px;background:var(--bg-2);border-radius:12px;display:grid;place-items:center;color:var(--gold)">${evtolMark(24,'currentColor')}</div><div class="tx" style="flex:1"><b>${r[0]} → ${r[1]}</b><span class="hint">${r[2]} flight</span></div><b style="color:var(--gold)">${r[3]}</b></div>`).join('')}
+      ${[['DXB','MAR'],['PJM','DIA'],['DWC','DXB']].map(r=>{const rm=routeMeta(r[0],r[1]);
+        return `<div class="card tap card-row" style="margin-bottom:10px" onclick="const d=Store.s.booking.draft;d.from='${r[0]}';d.to='${r[1]}';d.price=${rm.hop};d.cabin='Hop';d.fareClass='Shared';Store.save();App.go('map')"><div class="ic" style="width:42px;height:42px;background:var(--bg-2);border-radius:12px;display:grid;place-items:center;color:var(--gold)">${evtolMark(24,'currentColor')}</div><div class="tx" style="flex:1"><b>${r[0]} → ${r[1]}</b><span class="hint">${rm.min} min flight · ${rm.km} km</span></div><b style="color:var(--gold)">${money(rm.hop)}</b></div>`;}).join('')}
       </div>
       <div class="section-h"><h3>Experiences</h3></div>
-      ${[['Palm scenic loop','15 min aerial tour',IMG.aerial],['Sunset sky tour','Golden hour over Dubai',IMG.skyline]].map(x=>`<div class="card tap card-row" style="margin-bottom:10px"><div style="width:48px;height:48px;border-radius:12px;background-image:url('${x[2]}');background-size:cover;background-position:center;flex:none"></div><div class="tx" style="flex:1"><b>${x[0]}</b><span class="hint">${x[1]}</span></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
+      ${[['Palm scenic loop','15 min aerial tour',IMG.aerial,'PJM','JBR'],['Sunset sky tour','Golden hour over Dubai',IMG.skyline,'DXB','MAR']].map(x=>`<div class="card tap card-row" style="margin-bottom:10px" onclick="const d=Store.s.booking.draft;d.from='${x[3]}';d.to='${x[4]}';Store.save();App.toast('${x[0]}','Route pre-filled (demo)');App.go('map')"><div style="width:48px;height:48px;border-radius:12px;background-image:url('${x[2]}');background-size:cover;background-position:center;flex:none"></div><div class="tx" style="flex:1"><b>${x[0]}</b><span class="hint">${x[1]}</span></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
     </div>`;
   },
 };
 
 Screens.pNotif = {
-  tab:{app:'passenger',active:'pNotif'},
   html(){return notifList('Notifications',[
-    ['Pilot assigned','Capt. Omar is your pilot today','user-check','b-blue','2m'],
+    ['Pilot assigned',Store.s.flight.pilotDeclined?'Reassigning standby pilot':'Capt. Omar is your pilot today','user-check','b-blue','2m'],
     ['Check-in open','Check in for flight '+(Store.s.booking.confirmed?.ref||'SKY1234'),'user-check','b-gold','18m'],
     ['Weather: clear','Great flying conditions over Dubai','sun','b-green','1h'],
     ['Payment received','Booking confirmed','credit-card','b-green','1h'],
   ],'passenger');},
+  onMount(){Store.s.notifications.passengerRead=true;Store.save();},
 };
 
 function notifList(title,items,app){
-  return H`${C.header(title, {back:false})}
-    <div class="scroll pad pb-nav">
+  const isTab=app==='pilot';
+  return H`${C.header(title, {back:!isTab})}
+    <div class="scroll pad ${isTab?'pb-nav':'pb-safe'}">
       <div class="stagger" style="margin-top:4px">
       ${items.map(n=>`<div class="card tap card-row" style="margin-bottom:10px"><div class="ic ${n[3]}" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center"><i data-lucide="${n[2]}"></i></div><div class="tx" style="flex:1"><b style="display:block;font-size:15px">${n[0]}</b><span class="hint">${n[1]}</span></div><span class="hint">${n[4]}</span></div>`).join('')}
       </div>
@@ -2114,25 +2373,40 @@ Screens.personalInfo = {
   return H`${C.header('Personal information')}
     <div class="scroll pad pb-safe">
       <div style="text-align:center;margin:14px 0"><div class="avatar" style="width:72px;height:72px;font-size:24px;margin:0 auto">${u.initials}</div><div class="link" style="margin-top:10px;display:inline-block" onclick="App.toast('Camera opened','Demo only','info')">Change photo</div></div>
-      <div class="field"><label>Full name</label><div class="input"><i data-lucide="user-round"></i><input value="${u.name}"></div></div>
-      <div class="field"><label>Mobile</label><div class="input"><i data-lucide="phone"></i><input value="+971 50 123 4821"></div></div>
-      <div class="field"><label>Email</label><div class="input"><i data-lucide="mail"></i><input value="aisha@email.com"></div></div>
-      <div class="field"><label>Emirates ID</label><div class="input"><i data-lucide="credit-card"></i><input value="784-1990-xxxxxxx-1"><span class="badge b-green"><i data-lucide="check"></i></span></div></div>
+      <div class="field"><label>Full name</label><div class="input"><i data-lucide="user-round"></i><input id="piName" value="${u.name}"></div></div>
+      <div class="field"><label>Mobile</label><div class="input"><i data-lucide="phone"></i><input id="piPhone" value="${u.phone}"></div></div>
+      <div class="field"><label>Email</label><div class="input"><i data-lucide="mail"></i><input id="piEmail" value="${u.email||'aisha@email.com'}"></div></div>
+      <div class="field"><label>Emirates ID</label><div class="input"><i data-lucide="credit-card"></i><input id="piId" value="${u.idNum||'784-1990-xxxxxxx-1'}"><span class="badge b-green"><i data-lucide="check"></i></span></div></div>
     </div>
-    <div class="cta-dock"><button class="btn btn-primary" onclick="App.toast('Saved','Profile updated');App.back()">Save changes</button></div>`;
+    <div class="cta-dock"><button class="btn btn-primary" onclick="savePersonalInfo()">Save changes</button></div>`;
   },
 };
+function savePersonalInfo(){
+  const nm=(document.getElementById('piName')?.value||'').trim();
+  const ph=(document.getElementById('piPhone')?.value||'').trim();
+  const em=(document.getElementById('piEmail')?.value||'').trim();
+  const id=(document.getElementById('piId')?.value||'').trim();
+  if(!nm){App.toast('Name required','Enter your full name','warn');return;}
+  Store.s.user.name=nm;
+  Store.s.user.initials=calcInitials(nm);
+  if(ph)Store.s.user.phone=ph;
+  if(em)Store.s.user.email=em;
+  if(id)Store.s.user.idNum=id;
+  Store.save();
+  App.toast('Saved','Profile updated');App.back();
+}
 
 Screens.savedPayments = {
-  html(){return H`${C.header('Payment methods')}
+  html(){const sel=Store.s.booking.draft.paymentMethod||'Visa •••• 4821';
+  return H`${C.header('Payment methods')}
     <div class="scroll pad pb-safe">
-      <div class="card fade-up" style="margin-top:6px;background:linear-gradient(135deg,var(--blue),#1E4E8C);padding:20px;">
-        <div class="card-row" style="justify-content:space-between"><i data-lucide="credit-card" style="color:#fff"></i><span style="color:rgba(255,255,255,.75);font-size:12px;font-weight:600">Default</span></div>
+      <div class="card tap fade-up" onclick="Store.s.booking.draft.paymentMethod='Visa •••• 4821';Store.save();App.toast('Default updated','Visa •••• 4821');App.render('savedPayments','none')" style="margin-top:6px;background:linear-gradient(135deg,var(--blue),#1E4E8C);padding:20px;border:${sel==='Visa •••• 4821'?'2px solid var(--gold)':'none'}">
+        <div class="card-row" style="justify-content:space-between"><i data-lucide="credit-card" style="color:#fff"></i><span style="color:rgba(255,255,255,.85);font-size:12px;font-weight:600">${sel==='Visa •••• 4821'?'Default ✓':'Tap to set default'}</span></div>
         <div style="font-size:18px;letter-spacing:3px;margin:18px 0 8px;color:#fff">•••• •••• •••• 4821</div>
-        <div class="card-row" style="justify-content:space-between"><span style="color:rgba(255,255,255,.75);font-size:12px">AISHA RAHMAN</span><span style="color:rgba(255,255,255,.75);font-size:12px">09/28</span></div>
+        <div class="card-row" style="justify-content:space-between"><span style="color:rgba(255,255,255,.75);font-size:12px">${Store.s.user.name.toUpperCase()}</span><span style="color:rgba(255,255,255,.75);font-size:12px">09/28</span></div>
       </div>
-      ${['Apple Pay · Active','SkyPort Wallet · AED 120'].map((m,i)=>`<div class="card card-row tap" style="margin-top:10px"><div class="ic" style="width:40px;height:40px;background:var(--bg-2);border-radius:10px;display:grid;place-items:center;color:var(--text-2)"><i data-lucide="${i?'wallet':'apple'}"></i></div><div class="tx" style="flex:1"><b>${m}</b></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
-      <button class="btn btn-ghost" style="margin-top:14px"><i data-lucide="plus"></i>Add payment method</button>
+      ${['Apple Pay','Pay with wallet'].map((m,i)=>`<div class="card card-row tap" onclick="Store.s.booking.draft.paymentMethod='${m}';Store.save();App.toast('Default updated','${m}');App.render('savedPayments','none')" style="margin-top:10px;border-color:${sel===m?'var(--gold)':'var(--border)'}"><div class="ic" style="width:40px;height:40px;background:var(--bg-2);border-radius:10px;display:grid;place-items:center;color:${sel===m?'var(--gold)':'var(--text-2)'}"><i data-lucide="${i?'wallet':'apple'}"></i></div><div class="tx" style="flex:1"><b>${m}${i?' · AED 120':' · Active'}</b></div>${sel===m?'<i data-lucide="check-circle-2" style="color:var(--gold)"></i>':'<i data-lucide="chevron-right" style="color:var(--text-2)"></i>'}</div>`).join('')}
+      <button class="btn btn-ghost" style="margin-top:14px" onclick="App.toast('Add card','Only Visa •••• 4821 is mocked (demo)','info')"><i data-lucide="plus"></i>Add payment method</button>
     </div>`;
   },
 };
@@ -2140,38 +2414,44 @@ Screens.savedPayments = {
 Screens.help = {
   html(){return H`${C.header('Help & support')}
     <div class="scroll pad pb-safe">
-      <div class="input fade-up" style="margin:6px 0 16px"><i data-lucide="search"></i><input placeholder="Search help articles"></div>
+      <div class="input fade-up" style="margin:6px 0 16px"><i data-lucide="search"></i><input placeholder="Search help articles" oninput="const q=this.value.toLowerCase();document.querySelectorAll('.htopic').forEach(el=>el.style.display=el.dataset.t.includes(q)?'':'none')"></div>
       <button class="btn btn-gold" onclick="App.toast('Connecting…','Live chat (demo)','info')"><i data-lucide="headset"></i>Chat with support</button>
       <div class="section-h"><h3>Common topics</h3></div>
       <div class="card" style="padding:4px 16px">
-        ${[['Rebooking & cancellations','refresh-cw'],['Baggage rules','briefcase'],['Weather holds','cloud'],['Payments & refunds','credit-card'],['Safety & certification','shield-check']].map(x=>`<div class="lrow tap"><div class="ic"><i data-lucide="${x[1]}"></i></div><div class="tx"><b style="font-weight:500">${x[0]}</b></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
+        ${[['Rebooking & cancellations','refresh-cw','Free rebooking on weather holds or schedule changes.'],['Baggage rules','briefcase','Up to 15 kg total across cabin bag & personal item.'],['Weather holds','cloud','Automatic rebooking or covered ground shuttle.'],['Payments & refunds','credit-card','Instant wallet refund or no-fee reschedule.'],['Safety & certification','shield-check','GCAA-certified crew and pre-flight checks.']].map(x=>`<div class="lrow tap htopic" data-t="${x[0].toLowerCase()}" onclick="App.toast('${x[0]}','${x[2]}','info')"><div class="ic"><i data-lucide="${x[1]}"></i></div><div class="tx"><b style="font-weight:500">${x[0]}</b></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
       </div>
-      <div class="card" style="margin-top:14px"><div class="card-row"><i data-lucide="phone" style="color:var(--gold)"></i><div style="flex:1"><b>24/7 ops line</b><div class="hint">800-SKYPORT · demo</div></div><button class="btn-sm btn-ghost">Call</button></div></div>
+      <div class="card" style="margin-top:14px"><div class="card-row"><i data-lucide="phone" style="color:var(--gold)"></i><div style="flex:1"><b>24/7 ops line</b><div class="hint">800-SKYPORT · demo</div></div><button class="btn-sm btn-ghost" onclick="App.toast('Calling 800-SKYPORT','Ops desk connected (demo)','info')">Call</button></div></div>
     </div>`;
   },
 };
 
 Screens.settings = {
-  html(){return H`${C.header('Settings')}
+  html(){const pr=Store.s.prefs;
+  return H`${C.header('Settings')}
     <div class="scroll pad pb-safe">
       <div class="section-h" style="margin-top:4px"><h3>Preferences</h3></div>
       <div class="card" style="padding:4px 16px">
-        ${toggleRow('Push notifications','bell',true)}
-        ${toggleRow('Face ID login','scan-face',true)}
-        ${toggleRow('Flight reminders','alarm-clock',true)}
-        ${toggleRow('Marketing emails','mail',false)}
+        ${toggleRow('Push notifications','bell','push',!!pr.push)}
+        ${toggleRow('Face ID login','scan-face','faceId',!!pr.faceId)}
+        ${toggleRow('Flight reminders','alarm-clock','reminders',!!pr.reminders)}
+        ${toggleRow('Marketing emails','mail','marketing',!!pr.marketing)}
       </div>
       <div class="section-h"><h3>Region</h3></div>
       <div class="card" style="padding:4px 16px">
-        <div class="lrow"><div class="ic"><i data-lucide="languages"></i></div><div class="tx"><b style="font-weight:500">Language</b></div><span class="hint">English ▾</span></div>
-        <div class="lrow"><div class="ic"><i data-lucide="banknote"></i></div><div class="tx"><b style="font-weight:500">Currency</b></div><span class="hint">AED ▾</span></div>
+        <div class="lrow tap" onclick="cyclePref('lang',['English','العربية'])"><div class="ic"><i data-lucide="languages"></i></div><div class="tx"><b style="font-weight:500">Language</b></div><span class="hint">${pr.lang||'English'} ▾</span></div>
+        <div class="lrow tap" onclick="cyclePref('currency',['AED','USD'])"><div class="ic"><i data-lucide="banknote"></i></div><div class="tx"><b style="font-weight:500">Currency</b></div><span class="hint">${pr.currency||'AED'} ▾</span></div>
       </div>
       <button class="btn btn-ghost" style="margin-top:16px" onclick="Store.reset();App.toast('Demo reset','Fresh data loaded');App.setRole('passenger')"><i data-lucide="rotate-ccw"></i>Reset demo data</button>
       <p class="caption" style="margin-top:14px">SkyPort Dubai · v1.0 (prototype) · all data is DEMO</p>
     </div>`;
   },
 };
-function toggleRow(label,icon,on){return `<div class="lrow"><div class="ic"><i data-lucide="${icon}"></i></div><div class="tx"><b style="font-weight:500">${label}</b></div><div onclick="this.classList.toggle('on');this.firstElementChild.style.transform=this.classList.contains('on')?'translateX(18px)':'translateX(0)'" class="${on?'on':''}" style="width:42px;height:25px;border-radius:999px;background:${on?'var(--success)':'var(--bg-2)'};border:1px solid var(--border);position:relative;transition:background .2s"><span style="position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .2s;transform:${on?'translateX(18px)':'translateX(0)'}"></span></div></div>`;}
+function cyclePref(k,opts){
+  const cur=Store.s.prefs[k]||opts[0];
+  Store.s.prefs[k]=opts[(opts.indexOf(cur)+1)%opts.length];
+  Store.save();App.render('settings','none');
+}
+function toggleRow(label,icon,key,on){return `<div class="lrow"><div class="ic"><i data-lucide="${icon}"></i></div><div class="tx"><b style="font-weight:500">${label}</b></div><div onclick="Store.s.prefs['${key}']=!Store.s.prefs['${key}'];Store.save();App.render('settings','none')" class="${on?'on':''}" style="cursor:pointer;width:42px;height:25px;border-radius:999px;background:${on?'var(--success)':'var(--bg-2)'};border:1px solid var(--border);position:relative;transition:background .2s"><span style="position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .2s;transform:${on?'translateX(18px)':'translateX(0)'}"></span></div></div>`;}
 
 /* ---------- PASSENGER: SAFETY / SHARE / WEATHER STATES / PASS / INVITE ---------- */
 function sw(on){return `<div onclick="this.classList.toggle('on');const k=this.classList.contains('on');this.style.background=k?'var(--success)':'var(--bg-2)';this.firstElementChild.style.transform=k?'translateX(18px)':'translateX(0)'" class="${on?'on':''}" style="width:42px;height:25px;border-radius:999px;background:${on?'var(--success)':'var(--bg-2)'};border:1px solid var(--border);position:relative;transition:background .2s;flex:none"><span style="position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .2s;transform:${on?'translateX(18px)':'translateX(0)'}"></span></div>`;}
@@ -2214,20 +2494,21 @@ Screens.safety = {
 };
 
 Screens.shareTrip = {
-  html(){const b=ensureBooking();const u=Store.s.user;
+  html(){const b=ensureBooking();const u=Store.s.user;const rm=routeMeta(b.from,b.to);const sc=Store.s.shareContacts||{};
   return H`${C.header('Share trip')}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="padding:0;overflow:hidden;margin-top:4px;">
         ${isoMap({h:'150px',seed:33,pads:[{x:26,y:40,label:b.from,kind:'blue'}],dest:{x:70,y:58,label:b.to},route:[[26,40],[70,58]],craft:{x:48,y:49}})}
-        <div style="padding:14px 16px"><b style="font-size:15px">${u.name.split(' ')[0]} is flying to ${vpBy(b.to).area}</b><div class="hint" style="margin-top:3px">Arrives ${addMin(b.time,11)} · live until you land</div></div>
+        <div style="padding:14px 16px"><b style="font-size:15px">${u.name.split(' ')[0]} is flying to ${vpBy(b.to).area}</b><div class="hint" style="margin-top:3px">Arrives ${addMin(b.time,rm.min)} · live until you land</div></div>
       </div>
       <div class="section-h"><h3>Share with</h3></div>
       <div class="card" style="padding:4px 16px">
-        ${[['Jordan Lee','Auto-share every flight','J',true],['Alex Park','','A',true],['Kai Moreno','','K',false]].map(c=>`<div class="lrow"><div class="avatar" style="width:38px;height:38px;font-size:13px">${c[2]}</div><div class="tx"><b style="font-weight:600">${c[0]}</b>${c[1]?`<span>${c[1]}</span>`:''}</div>${sw(c[3])}</div>`).join('')}
+        ${[['Jordan Lee','Auto-share every flight','J'],['Alex Park','','A'],['Kai Moreno','','K']].map(c=>{const on=!!sc[c[0]];
+          return `<div class="lrow"><div class="avatar" style="width:38px;height:38px;font-size:13px">${c[2]}</div><div class="tx"><b style="font-weight:600">${c[0]}</b>${c[1]?`<span>${c[1]}</span>`:''}</div><div onclick="Store.s.shareContacts['${c[0]}']=!Store.s.shareContacts['${c[0]}'];Store.save();App.render('shareTrip','none')" class="${on?'on':''}" style="cursor:pointer;width:42px;height:25px;border-radius:999px;background:${on?'var(--success)':'var(--bg-2)'};border:1px solid var(--border);position:relative;transition:background .2s"><span style="position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .2s;transform:${on?'translateX(18px)':'translateX(0)'}"></span></div></div>`;}).join('')}
       </div>
       <div class="card" style="margin-top:12px"><div class="card-row"><i data-lucide="lock" style="width:18px;color:var(--text-2)"></i><span class="hint" style="flex:1">Contacts see route and ETA only. Link expires when you land.</span></div></div>
     </div>
-    <div class="cta-dock"><button class="btn btn-primary" onclick="App.toast('Live link sent','Contacts can follow your flight');App.back()"><i data-lucide="link"></i>Send live link</button></div>`;
+    <div class="cta-dock"><button class="btn btn-primary" onclick="const n=Object.values(Store.s.shareContacts).filter(Boolean).length;App.toast('Live link sent','Shared with '+n+' contact(s)');App.back()"><i data-lucide="link"></i>Send live link</button></div>`;
   },
 };
 
@@ -2249,27 +2530,38 @@ Screens.flightHold = {
       ${C.demo()}
     </div>
     <div class="cta-dock" style="flex-direction:column;gap:10px">
-      <button class="btn btn-gold" onclick="App.go('flightRebooked')"><i data-lucide="refresh-cw"></i>Rebook 10:20 · no fee</button>
-      <button class="btn btn-ghost" onclick="App.go('flightRebooked')">Ground shuttle instead</button>
+      <button class="btn btn-gold" onclick="rebookFlight('air')"><i data-lucide="refresh-cw"></i>Rebook 10:20 · no fee</button>
+      <button class="btn btn-ghost" onclick="rebookFlight('shuttle')">Ground shuttle instead</button>
     </div>`;
   },
 };
+function rebookFlight(mode){
+  const b=ensureBooking();
+  if(mode==='shuttle'){
+    Store.s.flight.shuttleRebooked=true;
+  }else{
+    b.time='10:20';
+    Store.s.flight.shuttleRebooked=false;
+  }
+  Store.save();
+  App.go('flightRebooked');
+}
 
 Screens.flightRebooked = {
-  html(){const b=ensureBooking();
+  html(){const b=ensureBooking();const isShuttle=!!Store.s.flight.shuttleRebooked;
   return H`${C.header('Rebooked')}
     <div class="scroll pad pb-safe" style="text-align:center">
-      <div class="fade-up" style="margin:20px 0 10px"><div class="avatar gold" style="width:84px;height:84px;margin:0 auto 16px"><i data-lucide="check" style="width:38px;height:38px"></i></div>
-      <h1 class="title-md">You're on the 10:20</h1>
-      <p class="muted" style="margin-top:8px">Same pad, new time, no fee. A credit softens the delay.</p></div>
-      <div class="card" style="text-align:left;margin-top:8px"><div class="kv"><span class="muted">New departure</span><b>10:20 · ${vpBy(b.from).name} · Gate 2</b></div></div>
+      <div class="fade-up" style="margin:20px 0 10px"><div class="avatar gold" style="width:84px;height:84px;margin:0 auto 16px"><i data-lucide="${isShuttle?'car-front':'check'}" style="width:38px;height:38px"></i></div>
+      <h1 class="title-md">${isShuttle?'Ground shuttle confirmed':'You\'re on the '+b.time}</h1>
+      <p class="muted" style="margin-top:8px">${isShuttle?'Direct chauffeur transfer to '+vpBy(b.to).name+', covered at AED 0.':'Same pad, new time, no fee. A credit softens the delay.'}</p></div>
+      <div class="card" style="text-align:left;margin-top:8px"><div class="kv"><span class="muted">${isShuttle?'Pickup':'New departure'}</span><b>${isShuttle?'Now · '+vpBy(b.from).name+' Lounge':b.time+' · '+vpBy(b.from).name+' · Gate 2'}</b></div></div>
       <div class="card" style="text-align:left;margin-top:12px;padding:4px 16px">
         ${rebookRow('bell','We will alert you','If winds ease sooner, you get an earlier seat','')}
-        ${rebookRow('car','Need to move now?','Ground shuttle, 20 min, covered by us','AED 0')}
+        ${rebookRow('car',isShuttle?'Chauffeur assigned':'Need to move now?','Ground shuttle, 20 min, covered by us','AED 0')}
         ${rebookRow('credit-card','Credit added','Sky credit for the delay','+AED 35')}
       </div>
     </div>
-    <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('bookingDetails')">Got it</button></div>`;
+    <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('bookingDetails',true)">Got it</button></div>`;
   },
 };
 
@@ -2343,7 +2635,7 @@ Screens.pLogin = {
       <button class="btn btn-gold" style="margin-top:8px" onclick="App.go('otp')">Continue</button>
       <button class="btn btn-ghost" style="margin-top:12px" onclick="App.go('otp')"><i data-lucide="scan-face"></i>Face ID</button>
       <div class="divider"></div>
-      <div class="card tap fade-up card-row" style="margin-top:4px" onclick="App.go('dvWelcome')"><div class="avatar" style="width:44px;height:44px;background:linear-gradient(135deg,var(--gold),#c9512e)"><i data-lucide="car-front"></i></div><div style="flex:1"><b style="font-size:15px">Join as a ground driver</b><div class="hint">Vertiport transfers · document onboarding</div></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>
+      <div class="card tap fade-up card-row" style="margin-top:4px" onclick="App.setView('gdriver')"><div class="avatar" style="width:44px;height:44px;background:linear-gradient(135deg,var(--gold),#c9512e)"><i data-lucide="car-front"></i></div><div style="flex:1"><b style="font-size:15px">Join as a ground driver</b><div class="hint">Vertiport transfers · document onboarding</div></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>
     </div>`;
   },
 };
@@ -2362,7 +2654,7 @@ Screens.pilotProfile = {
       <div class="card" style="padding:4px 16px">
         ${[['Duty status','power','duty'],['Notifications','bell','pilotNotif'],['Help & support','life-buoy','pilotHelp'],['Settings','settings','settings']].map(x=>`<div class="lrow tap" onclick="App.go('${x[2]}')"><div class="ic"><i data-lucide="${x[1]}"></i></div><div class="tx"><b style="font-weight:500">${x[0]}</b></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
       </div>
-      <button class="btn btn-danger" style="margin-top:14px" onclick="App.setRole('pilot');App.go('pLogin')"><i data-lucide="log-out"></i>Sign out</button>
+      <button class="btn btn-danger" style="margin-top:14px" onclick="App.history=[];App.go('pLogin',true)"><i data-lucide="log-out"></i>Sign out</button>
     </div>
     <div class="cta-dock"><button class="btn btn-gold" onclick="App.go('dashboard')">Go to dashboard</button></div>`;
   },
@@ -2382,7 +2674,7 @@ Screens.dashboard = {
         <div class="card-row" style="justify-content:space-between"><div><div class="eyebrow">Duty status</div><div class="title-md" style="margin-top:6px">${p.duty?'Active':'Off duty'}</div></div><div onclick="App.go('duty')" style="cursor:pointer"><div class="${p.duty?'on':''}" style="width:52px;height:30px;border-radius:999px;background:${p.duty?'var(--success)':'var(--bg-2)'};border:1px solid var(--border);position:relative"><span style="position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;transform:${p.duty?'translateX(22px)':'translateX(0)'};transition:transform .2s"></span></div></div></div>
       </div>
       <div class="grid3" style="margin-top:14px">${C.tile('','plane','1','Today')}${C.tile('','clock','4.5h','Logged')}${C.tile('','battery','${b}'.replace('${b}',AIRCRAFT.battery),'Battery')}</div>
-      ${b?`<div class="section-h"><h3>Next assignment</h3><span class="link" onclick="App.go('assignments')">All</span></div>${assignmentCard(b,f)}`:`<div class="empty"><div class="ic">${evtolMark(24,'currentColor')}</div><b>No assignments</b><p class="hint" style="margin-top:6px">A passenger booking will appear here.</p><button class="btn btn-gold btn-sm" style="margin:14px auto 0;width:auto" onclick="App.setRole('passenger')">Create one as passenger</button></div>`}
+      ${(b&&!f.pilotDeclined)?`<div class="section-h"><h3>Next assignment</h3><span class="link" onclick="App.switchTab('assignments')">All</span></div>${assignmentCard(b,f)}`:`<div class="empty"><div class="ic">${evtolMark(24,'currentColor')}</div><b>${f.pilotDeclined?'Assignment declined':'No assignments'}</b><p class="hint" style="margin-top:6px">${f.pilotDeclined?'Returned to dispatch — awaiting next request.':'A passenger booking will appear here.'}</p>${f.pilotDeclined?`<button class="btn btn-ghost btn-sm" style="margin:14px auto 0;width:auto" onclick="Store.s.flight.pilotDeclined=false;Store.s.flight.pilotAccepted=true;Store.save();App.toast('Re-accepted','Assigned back to you');App.render('dashboard','none')">Re-accept ${b?b.ref:''}</button>`:`<button class="btn btn-gold btn-sm" style="margin:14px auto 0;width:auto" onclick="App.setView('customer')">Create one as passenger</button>`}</div>`}
       <div class="section-h"><h3>Quick access</h3></div>
       <div class="grid2">
         ${[['Aircraft','plane','aircraft'],['Weather','cloud-sun','weather'],['Checklist','list-checks','checklist'],['Flight history','history','flightHistory']].map(x=>`<div class="tile tap" onclick="App.go('${x[2]}')"><div class="k"><i data-lucide="${x[1]}"></i></div><b style="font-weight:600">${x[0]}</b></div>`).join('')}
@@ -2392,9 +2684,10 @@ Screens.dashboard = {
 };
 
 function assignmentCard(b,f){
+  const rm=routeMeta(b.from,b.to);
   return H`<div class="card tap" style="margin-bottom:12px" onclick="App.go('assignmentDetails')">
     <div class="card-row" style="justify-content:space-between;margin-bottom:12px"><span class="badge b-gold"><i data-lucide="hash"></i>${b.ref}</span>${f&&f.pilotAccepted?`<span class="notif-accepted"><i data-lucide="check-circle-2"></i>Accepted</span>`:C.badge(f.status)}</div>
-    <div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,11)}</span></div></div>
+    <div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,rm.min)}</span></div></div>
     <div class="divider"></div>
     <div class="card-row" style="justify-content:space-between"><span class="hint"><i data-lucide="users" style="width:14px;vertical-align:-2px"></i> ${b.pax} pax · ${b.bags} bag</span><span class="hint">${evtolMark(14,'currentColor')} ${AIRCRAFT.id}</span></div>
   </div>`;
@@ -2415,20 +2708,24 @@ Screens.duty = {
   },
 };
 
+let _pilotAsgTab='active';
 Screens.assignments = {
   tab:{app:'pilot',active:'assignments'},
-  html(){const b=Store.s.booking.confirmed;const f=Store.s.flight;
+  html(){const b=Store.s.booking.confirmed;const f=Store.s.flight;const hist=Store.s.booking.history||[];
   return H`${C.header('Flight assignments', {back:false})}
-    <div class="seg" style="margin:0 20px 14px"><button class="on">Active</button><button onclick="App.toast('No completed flights','Demo','info')">Completed</button></div>
-    <div class="scroll pad pb-nav">${b?assignmentCard(b,f):`<div class="empty"><div class="ic">${evtolMark(24,'currentColor')}</div><b>No active assignments</b><p class="hint" style="margin-top:6px">Book as a passenger to populate this (demo).</p></div>`}</div>`;
+    <div class="seg" style="margin:0 20px 14px"><button class="${_pilotAsgTab==='active'?'on':''}" onclick="_pilotAsgTab='active';App.render('assignments','none')">Active</button><button class="${_pilotAsgTab==='completed'?'on':''}" onclick="_pilotAsgTab='completed';App.render('assignments','none')">Completed${hist.length?' ('+hist.length+')':''}</button></div>
+    <div class="scroll pad pb-nav">${_pilotAsgTab==='active'
+      ?((b&&!f.pilotDeclined)?assignmentCard(b,f):`<div class="empty"><div class="ic">${evtolMark(24,'currentColor')}</div><b>${f.pilotDeclined?'Declined — awaiting dispatch':'No active assignments'}</b><p class="hint" style="margin-top:6px">Book as a passenger to populate this (demo).</p></div>`)
+      :(hist.length?hist.slice().reverse().map(h=>{const rm=routeMeta(h.from,h.to);return `<div class="card" style="margin-bottom:12px"><div class="card-row" style="justify-content:space-between;margin-bottom:10px"><span class="badge b-grey">${h.ref}</span>${C.badge('completed')}</div><div class="routeviz"><div class="node"><b>${h.from}</b><span>${h.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${h.to}</b><span>~${rm.min} min</span></div></div></div>`;}).join(''):`<div class="empty"><div class="ic"><i data-lucide="history"></i></div><b>No completed flights</b><p class="hint" style="margin-top:6px">Completed assignments appear here.</p></div>`)
+    }</div>`;
   },
 };
 
 Screens.assignmentDetails = {
-  html(){const b=Store.s.booking.confirmed;if(!b)return Screens.assignments.html();const f=Store.s.flight;
+  html(){const b=Store.s.booking.confirmed;if(!b)return Screens.assignments.html();const f=Store.s.flight;const rm=routeMeta(b.from,b.to);
   return H`${C.header('Assignment', {sub:b.ref})}
     <div class="scroll pad pb-safe">
-      <div class="card fade-up"><div class="card-row" style="justify-content:space-between;margin-bottom:12px">${C.badge(f.status)}${C.demo()}</div><div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,11)}</span></div></div></div>
+      <div class="card fade-up"><div class="card-row" style="justify-content:space-between;margin-bottom:12px">${C.badge(f.status)}${C.demo()}</div><div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,rm.min)}</span></div></div></div>
       <div class="grid2" style="margin-top:12px">
         <div class="tile tap" onclick="App.go('manifest')"><div class="k"><i data-lucide="users"></i></div><b>${b.pax} passengers</b><div class="l">View manifest</div></div>
         <div class="tile tap" onclick="App.go('aircraft')"><div class="k">${evtolMark(24,'currentColor')}</div><b>${AIRCRAFT.id}</b><div class="l">Aircraft details</div></div>
@@ -2539,14 +2836,14 @@ Screens.weather = {
 };
 
 Screens.briefing = {
-  html(){const b=ensureBooking();
+  html(){const b=ensureBooking();const rm=routeMeta(b.from,b.to);
   return H`${C.header('Flight briefing')}
     <div class="scroll pad pb-safe">
-      <div class="card fade-up" style="margin-top:6px"><div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,11)}</span></div></div></div>
+      <div class="card fade-up" style="margin-top:6px"><div class="routeviz"><div class="node"><b>${b.from}</b><span>${b.time}</span></div><div class="mid">${evtolMark(20,'currentColor')}</div><div class="node"><b>${b.to}</b><span>${addMin(b.time,rm.min)}</span></div></div></div>
       <div class="card" style="margin-top:12px">
-        <div class="kv"><span class="muted">Route</span><b>Corridor C-2</b></div>
+        <div class="kv"><span class="muted">Route</span><b>Corridor C-2 (${rm.km} km)</b></div>
         <div class="kv"><span class="muted">Cruise alt</span><b>420 m</b></div>
-        <div class="kv"><span class="muted">Flight time</span><b>11 min</b></div>
+        <div class="kv"><span class="muted">Flight time</span><b>${rm.min} min</b></div>
         <div class="kv"><span class="muted">Alternate</span><b>Palm Pad (PJM)</b></div>
         <div class="kv"><span class="muted">ATC</span><b>Dubai Sky 124.9</b></div>
       </div>
@@ -2559,18 +2856,29 @@ Screens.briefing = {
 
 Screens.checklist = {
   html(){const items=['Doors & harness secure','Rotor array check','Battery & reserve','Avionics & nav','Comms with ATC','Weight & balance','Passenger count confirmed','Emergency brief given'];
+    const doneArr=Store.s.checklist.preflight||[];const pct=Math.round(doneArr.length/items.length*100);
   return H`${C.header('Flight checklist')}
     <div class="scroll pad pb-safe">
-      <div class="progress fade-up" style="margin:10px 0 6px"><b id="clBar" style="width:0%"></b></div>
-      <p class="hint"><span id="clCount">0</span> of ${items.length} complete</p>
+      <div class="progress fade-up" style="margin:10px 0 6px"><b id="clBar" style="width:${pct}%"></b></div>
+      <p class="hint"><span id="clCount">${doneArr.length}</span> of ${items.length} complete</p>
       <div class="card" style="margin-top:12px;padding:4px 16px">
-        ${items.map((it,i)=>`<div class="check-item" onclick="toggleCheck(this,${items.length})"><div class="check-box"><i data-lucide="check"></i></div><span class="lbl">${it}</span></div>`).join('')}
+        ${items.map((it,i)=>{const on=doneArr.includes(i);
+          return `<div class="check-item ${on?'done':''}" onclick="toggleCheckIdx(${i},${items.length})"><div class="check-box ${on?'done':''}"><i data-lucide="check"></i></div><span class="lbl">${it}</span></div>`;}).join('')}
       </div>
     </div>
-    <div class="cta-dock"><button class="btn btn-gold" onclick="App.go('preflight')">Checklist complete</button></div>`;
+    <div class="cta-dock"><button class="btn btn-gold" onclick="completePreflightChecklist(${items.length})">Checklist complete (${doneArr.length}/${items.length})</button></div>`;
   },
 };
-function toggleCheck(el,total){el.classList.toggle('done');el.querySelector('.check-box').classList.toggle('done');const done=el.parentElement.querySelectorAll('.check-item.done').length;document.getElementById('clBar').style.width=(done/total*100)+'%';document.getElementById('clCount').textContent=done;}
+function toggleCheckIdx(i,total){
+  let arr=Store.s.checklist.preflight||[];
+  if(arr.includes(i))arr=arr.filter(x=>x!==i); else arr=[...arr,i];
+  Store.s.checklist.preflight=arr;Store.save();App.render('checklist','none');
+}
+function completePreflightChecklist(total){
+  const n=(Store.s.checklist.preflight||[]).length;
+  if(n<total){App.toast('Checklist incomplete',`Complete all ${total} checks (${n}/${total} done)`,'warn');return;}
+  App.go('preflight');
+}
 
 Screens.manifest = {
   html(){const b=ensureBooking();const f=Store.s.flight;
@@ -2630,23 +2938,29 @@ Screens.boardingMgmt = {
         <button class="btn btn-gold" onclick="setBoarding('boarded')">Mark all boarded</button>
       </div>
     </div>
-    <div class="cta-dock"><button class="btn btn-primary" onclick="App.go('preflight')" ${f.boarding!=='boarded'?'style="opacity:.6"':''}>Continue to pre-flight</button></div>`;
+    <div class="cta-dock"><button class="btn btn-primary" onclick="if(Store.s.flight.boarding!=='boarded'){App.toast('Boarding incomplete','Mark all passengers boarded first','warn');return;}App.go('preflight')" ${f.boarding!=='boarded'?'style="opacity:.6"':''}>Continue to pre-flight</button></div>`;
   },
 };
 function setBoarding(state){Store.s.flight.boarding=state;if(state==='boarding'&&Store.s.flight.status==='scheduled')Store.s.flight.status='boarding';Store.save();App.toast('Boarding updated',state==='boarded'?'Passengers notified: boarded':'Boarding opened');App.go('boardingMgmt',true);}
 
 Screens.preflight = {
-  html(){return H`${C.header('Pre-flight status')}
+  html(){const clDone=(Store.s.checklist.preflight||[]).length>=8;
+    const allReady=clDone && Store.s.flight.boarding==='boarded';
+  return H`${C.header('Pre-flight status')}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="margin-top:6px;padding:4px 16px">
-        ${[['Checklist complete','list-checks',true],['Passengers boarded','users',Store.s.flight.boarding==='boarded'],['Baggage verified','briefcase',Store.s.flight.baggageVerified],['Weather GO','cloud-sun',true],['ATC clearance','radio',true]].map(x=>`<div class="lrow"><div class="ic" style="color:${x[2]?'var(--success)':'var(--warning)'}"><i data-lucide="${x[2]?'check':'clock'}"></i></div><div class="tx"><b style="font-weight:500">${x[0]}</b></div><span class="badge ${x[2]?'b-green':'b-amber'}">${x[2]?'Ready':'Pending'}</span></div>`).join('')}
+        ${[['Checklist complete','list-checks',clDone,'checklist'],['Passengers boarded','users',Store.s.flight.boarding==='boarded','boardingMgmt'],['Baggage verified','briefcase',Store.s.flight.baggageVerified,'baggageVerify'],['Weather GO','cloud-sun',true,'weather'],['ATC clearance','radio',true,'briefing']].map(x=>`<div class="lrow ${x[2]?'':'tap'}" ${x[2]?'':`onclick="App.go('${x[3]}')"`}><div class="ic" style="color:${x[2]?'var(--success)':'var(--warning)'}"><i data-lucide="${x[2]?'check':'clock'}"></i></div><div class="tx"><b style="font-weight:500">${x[0]}</b>${x[2]?'':'<span>Tap to complete</span>'}</div><span class="badge ${x[2]?'b-green':'b-amber'}">${x[2]?'Ready':'Pending'}</span></div>`).join('')}
       </div>
-      <div class="card" style="margin-top:12px;text-align:center"><div class="title-md" style="color:var(--gold)">Cleared for departure</div><p class="hint" style="margin-top:6px">Demo authorization only — not a real clearance</p></div>
+      <div class="card" style="margin-top:12px;text-align:center"><div class="title-md" style="color:${allReady?'var(--gold)':'var(--warning)'}">${allReady?'Cleared for departure':'Complete pending items'}</div><p class="hint" style="margin-top:6px">Demo authorization only — not a real clearance</p></div>
     </div>
     <div class="cta-dock"><button class="btn btn-gold" onclick="startFlight()"><i data-lucide="plane-takeoff"></i>Begin flight</button></div>`;
   },
 };
-function startFlight(){Store.s.flight.status='in-flight';Store.s.flight.boarding='boarded';Store.save();App.toast('Flight started','Passengers now tracking live');App.go('flightStatus');}
+function startFlight(){
+  if((Store.s.checklist.preflight||[]).length<8){App.toast('Checklist pending','Complete flight checklist first','warn');return;}
+  if(Store.s.flight.boarding!=='boarded'){App.toast('Boarding pending','Mark all passengers boarded first','warn');return;}
+  Store.s.flight.status='in-flight';Store.s.flight.boarding='boarded';Store.save();App.toast('Flight started','Passengers now tracking live');App.go('flightStatus');
+}
 
 Screens.flightStatus = {
   lightbg:false,
@@ -2678,37 +2992,49 @@ Screens.monitoring = {
 };
 
 Screens.landing = {
-  html(){const b=ensureBooking();Store.s.flight.status='landed';Store.save();
+  html(){const b=ensureBooking();const rm=routeMeta(b.from,b.to);
   return H`${C.header('Landing confirmation')}
     <div class="scroll pad pb-safe" style="text-align:center">
       <div class="fade-up" style="margin:24px 0"><div class="success-ring"><svg viewBox="0 0 100 100"><circle class="circle" cx="50" cy="50" r="46"/><path class="check" d="M30 52 L45 66 L72 36"/></svg></div><h1 class="title-md" style="margin-top:20px">Landed safely</h1><p class="muted" style="margin-top:8px">Touchdown at ${vpBy(b.to).name}</p></div>
-      <div class="card" style="text-align:left"><div class="kv"><span class="muted">Flight time</span><b>11 min</b></div><div class="kv"><span class="muted">Arrival</span><b>On time</b></div><div class="kv"><span class="muted">Passengers</span><b>All deplaned</b></div></div>
+      <div class="card" style="text-align:left"><div class="kv"><span class="muted">Flight time</span><b>${rm.min} min</b></div><div class="kv"><span class="muted">Arrival</span><b>On time</b></div><div class="kv"><span class="muted">Passengers</span><b>All deplaned</b></div></div>
     </div>
     <div class="cta-dock"><button class="btn btn-gold" onclick="App.go('postflight')">Post-flight checklist</button></div>`;
   },
+  onMount(){if(Store.s.flight.status!=='landed'&&Store.s.flight.status!=='completed'){Store.s.flight.status='landed';Store.save();}},
 };
 
 Screens.postflight = {
   html(){const items=['Passengers deplaned safely','Cabin secured','Battery logged','Aircraft shut down','Defects recorded (none)','Flight log signed'];
+    const doneArr=Store.s.checklist.postflight||[];const pct=Math.round(doneArr.length/items.length*100);
   return H`${C.header('Post-flight checklist')}
     <div class="scroll pad pb-safe">
-      <div class="progress fade-up" style="margin:10px 0 6px"><b id="pfBar" style="width:0%"></b></div>
-      <p class="hint"><span id="pfCount">0</span> of ${items.length} complete</p>
-      <div class="card" style="margin-top:12px;padding:4px 16px">${items.map(it=>`<div class="check-item" onclick="toggleCheckPF(this,${items.length})"><div class="check-box"><i data-lucide="check"></i></div><span class="lbl">${it}</span></div>`).join('')}</div>
+      <div class="progress fade-up" style="margin:10px 0 6px"><b id="pfBar" style="width:${pct}%"></b></div>
+      <p class="hint"><span id="pfCount">${doneArr.length}</span> of ${items.length} complete</p>
+      <div class="card" style="margin-top:12px;padding:4px 16px">${items.map((it,i)=>{const on=doneArr.includes(i);
+        return `<div class="check-item ${on?'done':''}" onclick="toggleCheckPF(${i},${items.length})"><div class="check-box ${on?'done':''}"><i data-lucide="check"></i></div><span class="lbl">${it}</span></div>`;}).join('')}</div>
     </div>
-    <div class="cta-dock"><button class="btn btn-gold" onclick="Store.s.flight.status='completed';Store.save();App.go('flightReport')">Complete & file report</button></div>`;
+    <div class="cta-dock"><button class="btn btn-gold" onclick="completePostflightChecklist(${items.length})">Complete &amp; file report (${doneArr.length}/${items.length})</button></div>`;
   },
 };
-function toggleCheckPF(el,total){el.classList.toggle('done');el.querySelector('.check-box').classList.toggle('done');const done=el.parentElement.querySelectorAll('.check-item.done').length;document.getElementById('pfBar').style.width=(done/total*100)+'%';document.getElementById('pfCount').textContent=done;}
+function toggleCheckPF(i,total){
+  let arr=Store.s.checklist.postflight||[];
+  if(arr.includes(i))arr=arr.filter(x=>x!==i); else arr=[...arr,i];
+  Store.s.checklist.postflight=arr;Store.save();App.render('postflight','none');
+}
+function completePostflightChecklist(total){
+  const n=(Store.s.checklist.postflight||[]).length;
+  if(n<total){App.toast('Post-flight incomplete',`Complete all ${total} checks (${n}/${total} done)`,'warn');return;}
+  Store.s.flight.status='completed';Store.save();App.go('flightReport');
+}
 
 Screens.flightReport = {
-  html(){const b=ensureBooking();
+  html(){const b=ensureBooking();const rm=routeMeta(b.from,b.to);
   return H`${C.header('Flight report')}
     <div class="scroll pad pb-safe">
       <div class="card fade-up" style="margin-top:6px;text-align:center"><div class="avatar gold" style="width:64px;height:64px;margin:0 auto 10px"><i data-lucide="file-check"></i></div><div class="title-md">Flight ${b.ref}</div><span class="badge b-green" style="margin-top:8px"><i data-lucide="check"></i>Completed</span></div>
       <div class="card" style="margin-top:12px">
         <div class="kv"><span class="muted">Route</span><b>${b.from} → ${b.to}</b></div>
-        <div class="kv"><span class="muted">Block time</span><b>11 min</b></div>
+        <div class="kv"><span class="muted">Block time</span><b>${rm.min} min</b></div>
         <div class="kv"><span class="muted">Passengers</span><b>${b.pax}</b></div>
         <div class="kv"><span class="muted">Energy used</span><b>12 kWh</b></div>
         <div class="kv"><span class="muted">Incidents</span><b style="color:var(--success)">None</b></div>
@@ -2744,19 +3070,22 @@ Screens.flightHistory = {
 
 Screens.pilotNotif = {
   tab:{app:'pilot',active:'pilotNotif'},
-  html(){return notifList('Notifications',[
-    ['New assignment','Flight '+(Store.s.booking.confirmed?.ref||'SKY1234')+' · DXB→MAR','plane','b-gold','1m'],
+  html(){const b=Store.s.booking.confirmed;
+  return notifList('Notifications',[
+    ['New assignment','Flight '+(b?b.ref+' · '+b.from+'→'+b.to:'SKY1234 · DXB→MAR'),'plane','b-gold','1m'],
     ['Passenger checked in',Store.s.user.name+' added to manifest','user-check','b-blue','12m'],
-    ['Weather update','Conditions GO for 09:30','sun','b-green','40m'],
+    ['Weather update','Conditions GO for '+(b?b.time:'09:40'),'sun','b-green','40m'],
     ['Duty reminder','Rest window ends 07:30','alarm-clock','b-amber','2h'],
   ],'pilot');},
+  onMount(){
+    if(!Store.s.notifications.pilotRead){
+      Store.s.notifications.pilotRead=true;Store.save();
+      const host=document.getElementById('tabbarHost');
+      if(host){host.innerHTML=C_tabbar('pilot','pilotNotif');if(window.lucide)lucide.createIcons();}
+    }
+  },
 };
 
-Screens.pilotProfileTab = {
-  tab:{app:'pilot',active:'pilotProfile'},
-  html(){return Screens.pilotProfile.html();},
-};
-// bottom-nav profile for pilot points to a tabbed version
 Screens.pilotProfile.tab = {app:'pilot',active:'pilotProfile'};
 
 Screens.pilotHelp = {
@@ -2779,7 +3108,14 @@ const GD = {
         'dvConsent','dvEmergency','dvTerms','dvReview','dvSubmit'],
   otp:'',
   reKey:'passport',
-  set(section,field,val){Store.s.gdriver[section][field]=val;Store.save();},
+  set(section,field,val){
+    Store.s.gdriver[section][field]=val;
+    if(section==='profile'&&field==='name'&&val.trim()){
+      Store.s.gdriver.name=val.trim();
+      Store.s.gdriver.initials=calcInitials(val.trim());
+    }
+    Store.save();
+  },
   setDoc(key,field,val){Store.s.gdriver.docs[key][field]=val;Store.save();},
   setLang(l){Store.s.gdriver.lang=l;Store.save();App.render(App.current,'none');
     if(l==='ar')App.toast('العربية','Arabic selected — demo copy stays English','info');},
@@ -3271,40 +3607,81 @@ Screens.dvSuccess = {
 Screens.dvDashboard = {
   tab:{app:'gdriver',active:'dvDashboard'},
   html(){const g=Store.s.gdriver;const online=g.online!==false;
+    const tr=g.activeTransfer||'pending';
+    const trLabels={
+      pending:['Accept transfer','navigation','Navigate to pickup'],
+      accepted:['Arrived at pickup','map-pin','Confirm passenger pickup'],
+      arrived:['Start trip to Marina Skyport','car-front','En route to vertiport'],
+      enroute:['Complete transfer · AED 55','check-circle-2','Drop-off confirmed'],
+      completed:['Request next transfer','refresh-cw','Ready for next ride'],
+    };
+    const [btnTxt,btnIc]=trLabels[tr]||trLabels.pending;
+    const stBadge={pending:['b-blue','New request'],accepted:['b-amber','To pickup'],arrived:['b-amber','At pickup'],enroute:['b-gold','In transit'],completed:['b-green','Completed']}[tr];
   return H`
     <div class="scroll pad pb-nav">
       <div class="pt-bar"></div>
       <div class="card fade-up card-row" style="margin-top:2px"><div class="avatar" style="width:46px;height:46px">${g.initials}</div><div style="flex:1"><b style="font-size:16px">Hi, ${g.name.split(' ')[0]}</b><div class="hint">${g.vehicle.make} ${g.vehicle.model} · ${g.vehicle.plate}</div></div><span class="badge ${online?'b-green':'b-grey'}"><i data-lucide="${online?'zap':'power'}"></i>${online?'Online':'Offline'}</span></div>
       <div class="card fade-up" style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;padding:16px"><div><div class="hint">You are ${online?'online':'offline'}</div><b style="font-size:15px">${online?'Accepting transfers':'Not accepting'}</b></div><button class="btn ${online?'btn-ghost':'btn-primary'} btn-sm" style="width:auto;padding:0 18px" onclick="Store.s.gdriver.online=${online?'false':'true'};Store.save();App.render(App.current,'none')">Go ${online?'offline':'online'}</button></div>
-      <div class="grid3" style="margin-top:14px">${C.tile('','wallet','AED 480','Today')}${C.tile('','route','6','Trips')}${C.tile('','star','4.9','Rating')}</div>
-      <div class="section-h"><h3>Next transfer ${C.demo()}</h3></div>
+      <div class="grid3" style="margin-top:14px">${C.tile('','wallet','AED '+(g.stats?.todayAmt||480),'Today')}${C.tile('','route',String(g.stats?.todayTrips||6),'Trips')}${C.tile('','star',String(g.stats?.rating||4.9),'Rating')}</div>
+      <div class="section-h"><h3>${tr==='completed'?'Last transfer':'Next transfer'}</h3><span class="badge ${stBadge[0]}">${stBadge[1]}</span></div>
       <div class="card fade-up" style="padding:0;overflow:hidden">
-        <div style="height:120px">${isoMap({h:120,seed:5,pads:[{x:28,y:52,label:'Pickup',kind:'blue'}],dest:{x:72,y:48,label:'Vertiport'},route:[[28,52],[72,48]],craft:{x:50,y:50}})}</div>
+        <div style="height:120px">${isoMap({h:120,seed:5,pads:[{x:28,y:52,label:'Pickup',kind:'blue'}],dest:{x:72,y:48,label:'Vertiport'},route:[[28,52],[72,48]],craft:{x:tr==='enroute'?62:50,y:50}})}</div>
         <div style="padding:14px 16px">
           <div class="lrow" style="border:none;padding:4px 0"><div class="ic" style="color:var(--blue)"><i data-lucide="map-pin"></i></div><div class="tx"><b>JBR Beachfront</b><span>Pickup · 2.4 km away</span></div></div>
-          <div class="lrow" style="padding:4px 0"><div class="ic"><i data-lucide="building-2"></i></div><div class="tx"><b>Marina Skyport</b><span>Drop-off for 09:30 flight</span></div><b>AED 55</b></div>
-          <button class="btn btn-primary" style="margin-top:12px" onclick="App.toast('Transfer accepted','Navigate to pickup (demo)')"><i data-lucide="navigation"></i>Accept transfer</button>
+          <div class="lrow" style="padding:4px 0"><div class="ic"><i data-lucide="building-2"></i></div><div class="tx"><b>Marina Skyport</b><span>Drop-off for ${(Store.s.booking.confirmed?.time)||'09:40'} flight</span></div><b>AED 55</b></div>
+          <button class="btn ${tr==='completed'?'btn-ghost':'btn-primary'}" style="margin-top:12px" onclick="advanceDvTransfer()"><i data-lucide="${btnIc}"></i>${btnTxt}</button>
         </div>
       </div>
     </div>`;
   },
   onMount(){if(Store.s.gdriver.status!=='approved'){App.go('dvPending',true);}},
 };
+function advanceDvTransfer(){
+  const g=Store.s.gdriver;
+  if(g.online===false){App.toast('Offline','Go online first to accept transfers','warn');return;}
+  const order=['pending','accepted','arrived','enroute','completed'];
+  const cur=g.activeTransfer||'pending';
+  if(cur==='completed'){
+    g.activeTransfer='pending';
+    App.toast('New request','Ready for pickup (demo)','info');
+  }else{
+    const nxt=order[order.indexOf(cur)+1]||'completed';
+    g.activeTransfer=nxt;
+    if(nxt==='completed'){
+      g.stats=g.stats||{todayAmt:480,todayTrips:6,rating:4.9};
+      g.stats.todayAmt+=55;g.stats.todayTrips+=1;
+      if(!Array.isArray(g.trips))g.trips=[];
+      g.trips.unshift(['Marina Skyport','JBR Beachfront','Now','AED 55','completed']);
+      App.toast('Transfer complete','+AED 55 added to today');
+    }else{
+      const msg={accepted:'Navigate to pickup',arrived:'Passenger picked up',enroute:'Heading to Marina Skyport'}[nxt];
+      App.toast('Transfer updated',msg);
+    }
+  }
+  Store.save();App.render('dvDashboard','none');
+}
 Screens.dvTrips = {
   tab:{app:'gdriver',active:'dvTrips'},
-  html(){const trips=[['Marina Skyport','JBR Beachfront','09:30','AED 55','completed'],['Downtown Vertiport','Business Bay','11:05','AED 48','completed'],['DWC Air Hub','Expo City','14:20','AED 72','completed'],['Palm Jumeirah Pad','Atlantis','16:40','AED 60','cancelled']];
+  html(){const g=Store.s.gdriver;const all=g.trips||[];const f=g.tripFilter||'all';
+    const trips=f==='all'?all:all.filter(t=>t[4]===f);
   return H`
     <div class="scroll pad pb-nav">
       <div class="pt-bar"></div>
       <h1 class="title-md fade-up" style="margin-top:2px">Your trips</h1>
-      <div class="grid2" style="margin-top:14px">${C.tile('','route','182','Total trips')}${C.tile('','wallet','AED 7.4k','This month')}</div>
-      <div class="section-h"><h3>Recent</h3><span class="link" onclick="App.toast('Filter','Demo only','info')">Filter</span></div>
+      <div class="grid2" style="margin-top:14px">${C.tile('','route',String(176+(g.stats?.todayTrips||6)),'Total trips')}${C.tile('','wallet','AED 7.4k','This month')}</div>
+      <div class="section-h"><h3>Recent (${f})</h3><span class="link" onclick="cycleDvFilter()">Filter: ${f}</span></div>
       <div class="card" style="padding:4px 16px">
-        ${trips.map(t=>`<div class="lrow"><div class="ic" style="color:${t[4]==='cancelled'?'var(--error)':'var(--success)'}"><i data-lucide="${t[4]==='cancelled'?'x':'check'}"></i></div><div class="tx"><b>${t[0]}</b><span>from ${t[1]} · ${t[2]}</span></div><div style="text-align:right"><b>${t[3]}</b><div class="hint" style="text-transform:capitalize">${t[4]}</div></div></div>`).join('')}
+        ${trips.length?trips.map(t=>`<div class="lrow"><div class="ic" style="color:${t[4]==='cancelled'?'var(--error)':'var(--success)'}"><i data-lucide="${t[4]==='cancelled'?'x':'check'}"></i></div><div class="tx"><b>${t[0]}</b><span>from ${t[1]} · ${t[2]}</span></div><div style="text-align:right"><b>${t[3]}</b><div class="hint" style="text-transform:capitalize">${t[4]}</div></div></div>`).join(''):'<div class="hint" style="padding:18px;text-align:center">No trips match filter.</div>'}
       </div>
     </div>`;
   },
 };
+function cycleDvFilter(){
+  const opts=['all','completed','cancelled'];
+  const cur=Store.s.gdriver.tripFilter||'all';
+  Store.s.gdriver.tripFilter=opts[(opts.indexOf(cur)+1)%opts.length];
+  Store.save();App.render('dvTrips','none');
+}
 Screens.dvEarnings = {
   tab:{app:'gdriver',active:'dvEarnings'},
   html(){return H`
@@ -3345,7 +3722,7 @@ Screens.dvProfile = {
       <div class="card" style="padding:4px 16px">
         ${[['Vehicle','car-front'],['Payout method','wallet'],['Help & support','life-buoy'],['Settings','settings']].map(x=>`<div class="lrow tap" onclick="App.toast('${x[0]}','Demo only','info')"><div class="ic"><i data-lucide="${x[1]}"></i></div><div class="tx"><b style="font-weight:500">${x[0]}</b></div><i data-lucide="chevron-right" style="color:var(--text-2)"></i></div>`).join('')}
       </div>
-      <button class="btn btn-danger" style="margin-top:14px" onclick="App.setRole('pilot');App.go('pLogin')"><i data-lucide="log-out"></i>Sign out</button>
+      <button class="btn btn-danger" style="margin-top:14px" onclick="App.history=[];App.go('dvWelcome',true)"><i data-lucide="log-out"></i>Sign out</button>
     </div>`;
   },
 };
@@ -3364,7 +3741,7 @@ window.addEventListener('load',()=>{
     document.body.classList.add('embed');
     App.setRole(m[1]);
   }else{
-    App.setView(Store.s.role==='pilot'?'driver':'customer');
+    App.setView(Store.s.role==='pilot'?'driver':Store.s.role==='gdriver'?'gdriver':'customer');
   }
 });
 
@@ -3376,7 +3753,7 @@ window.addEventListener('load',()=>{
 let _pilotNotifRef = null; // last booking ref we already alerted the pilot about (session-scoped)
 
 function pilotBookingNotif(b){
-  const f=vpBy(b.from), t=vpBy(b.to);
+  const f=vpBy(b.from), t=vpBy(b.to);const rm=routeMeta(b.from,b.to);
   const payout=Math.round((b.price||0)*0.78); // demo pilot payout share
   return H`<div style="text-align:center">
     <div class="card-row" style="justify-content:space-between;margin-bottom:12px">
@@ -3387,7 +3764,7 @@ function pilotBookingNotif(b){
     <div class="routeviz" style="margin:18px 0 4px">
       <div class="node"><b>${b.from}</b><span>${b.time}</span></div>
       <div class="mid">${evtolMark(20,'currentColor')}</div>
-      <div class="node"><b>${b.to}</b><span>${addMin(b.time,11)}</span></div>
+      <div class="node"><b>${b.to}</b><span>${addMin(b.time,rm.min)}</span></div>
     </div>
     <p class="hint" style="margin-bottom:14px">${f?f.name:b.from} → ${t?t.name:b.to}</p>
     <div class="notif-grid">
@@ -3396,7 +3773,7 @@ function pilotBookingNotif(b){
       <div><span>Cabin</span><b>${b.fareClass}</b></div>
       <div><span>Aircraft</span><b>${AIRCRAFT.id}</b></div>
       <div><span>Est. payout</span><b>${money(payout)}</b></div>
-      <div><span>Flight time</span><b>~11 min</b></div>
+      <div><span>Flight time</span><b>~${rm.min} min</b></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px">
       <button class="btn btn-danger" style="flex:1" onclick="pilotBookingResponse(false)">Decline</button>
@@ -3411,13 +3788,15 @@ function pilotBookingResponse(accept){
   App.closeModal();
   if(!b)return;
   Store.s.flight.pilotAccepted=accept;
+  Store.s.flight.pilotDeclined=!accept;
   Store.save();
   if(accept){
     App.toast('Assignment accepted', b.ref+' · '+b.from+' → '+b.to);
     if(Store.s.role==='pilot')App.go('assignmentDetails');
   }else{
     _pilotNotifRef=null; // allow a re-offer of this booking later (demo)
-    App.toast('Assignment declined','Returned to dispatch (demo)','warn');
+    App.toast('Assignment declined','Passenger notified — standby dispatch (demo)','warn');
+    if(App.current)App.render(App.current,'none');
   }
 }
 
@@ -3477,7 +3856,11 @@ window.addEventListener('message',e=>{
 });
 
 // hardware back (browser)
-window.addEventListener('popstate',()=>App.back());
+window.addEventListener('popstate',()=>{
+  App._fromPop=true;
+  App.back(true);
+  App._fromPop=false;
+});
 
 </script>
 </body>
