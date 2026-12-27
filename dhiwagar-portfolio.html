@@ -832,7 +832,7 @@ body.is-closed .outro{pointer-events:auto}
       <button class="p-dot" data-go="1">02 Cookisa AI</button>
       <button class="p-dot" data-go="2">03 UP Partner</button>
       <button class="p-dot" data-go="3">04 UP Cab Admin</button>
-      <button class="p-dot" id="dotsDemosBtn" style="color:var(--mint-bright)">+ Design &amp; Arch (09)</button>
+      <button class="p-dot" id="dotsDemosBtn" style="color:var(--mint-bright)">+ Design &amp; Arch (10)</button>
     </div>
   </div>
 
@@ -843,7 +843,7 @@ body.is-closed .outro{pointer-events:auto}
     <div class="outro-actions">
       <button class="o-btn" id="reopenBtn">Reopen Laptop ↑</button>
       <button class="o-btn ghost" id="backStartBtn">Back to Hero</button>
-      <button class="o-btn ghost" id="outroDemosBtn">Design &amp; Product Architecture (09)</button>
+      <button class="o-btn ghost" id="outroDemosBtn">Design &amp; Product Architecture (10)</button>
       <button class="o-btn" id="outroDiscussBtn" style="background:var(--mint)">Discuss a Project →</button>
     </div>
   </div>
@@ -921,7 +921,7 @@ body.is-closed .outro{pointer-events:auto}
       <div class="modal-actions">
         <button class="btn-ghost" data-close>← Close</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn-ghost" id="aboutToDemos">Design &amp; Product Architecture (09) ↗</button>
+          <button class="btn-ghost" id="aboutToDemos">Design &amp; Product Architecture (10) ↗</button>
           <button class="btn-primary" id="aboutToProjects">Explore All 4 Projects →</button>
         </div>
       </div>
@@ -934,7 +934,7 @@ body.is-closed .outro{pointer-events:auto}
   <div class="modal">
     <button class="modal-close" data-close aria-label="Close">×</button>
     <div class="modal-body">
-      <div class="modal-kicker">Interactive Web, Motion &amp; UI Systems (09)</div>
+      <div class="modal-kicker">Interactive Web, Motion &amp; UI Systems (10)</div>
       <h3 id="dmTitle">DESIGN &amp; PRODUCT ARCHITECTURE</h3>
       <div class="modal-sub">All standalone interactive web &amp; product design builds in this workspace — click any card to launch it live.</div>
       <div class="demos-grid" id="demosGrid"></div>
@@ -1105,6 +1105,7 @@ const HTML_DEMOS = [
   { file: 'peanut-pasta.html', title: 'Noccio Peanut Pasta', cat: 'Editorial Scroll', desc: 'Bronze-cut Italian pasta in slow-roasted peanut butter sauce showcase.' },
   { file: 'streetwear-drop-landing.html', title: 'Kerbside — Skate the City', cat: 'Streetwear Drop', desc: 'High-energy streetwear drop interactive product landing page.' },
   { file: 'waffle-layer-scroll.html', title: 'Noir & Co — Midnight Fudge', cat: 'Layer Scroll', desc: 'Waffle & fudge multi-layer exploded scroll animation showcase.' },
+  { file: 'house-of-chikankari-redesign 1.html', title: 'House of Chikankari', cat: 'Fashion Redesign', desc: 'A kurta that unbuttons on scroll, self-stitching hoop, and a turning runway you can shop.' },
   { file: 'laptop-portfolio.html', title: 'Haldoren Portfolio', cat: 'Motion Template', desc: 'Original camera-dive into laptop motion-design portfolio reference.' }
 ];
 
@@ -1118,7 +1119,7 @@ const dots=[...document.querySelectorAll('#projDots .p-dot[data-go]')];
 
 // render existing HTML projects links grid
 $('demosGrid').innerHTML = HTML_DEMOS.map((d, i) => `
-  <a class="demo-card" href="${d.file}" target="_blank" rel="noopener">
+  <a class="demo-card" href="${encodeURI(d.file)}" target="_blank" rel="noopener">
     <div class="demo-top">
       <span class="demo-tag">${d.cat}</span>
       <span class="demo-size">#${String(i+1).padStart(2,'0')}</span>
