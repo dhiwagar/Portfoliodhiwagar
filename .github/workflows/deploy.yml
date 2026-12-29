@@ -40,18 +40,27 @@ jobs:
             "_site/peanut-pasta.html" \
             "_site/streetwear-drop-landing.html" \
             "_site/waffle-layer-scroll.html" \
+            "_site/house-of-chikankari-3d-walk (2).html" \
             "_site/house-of-chikankari-redesign 1.html" \
             "_site/laptop-portfolio.html" \
             "_site/assets/dhiwagar/plate.png" \
+            "_site/assets/dhiwagar/plate_web.jpg" \
             "_site/assets/dhiwagar/cut.png" \
+            "_site/assets/dhiwagar/cut_web.png" \
             "_site/assets/dhiwagar/badge.png" \
+            "_site/assets/dhiwagar/badge_web.png" \
             "_site/assets/dhiwagar/caseplate.png" \
             "_site/assets/dhiwagar/caseplate_bg.png" \
+            "_site/assets/dhiwagar/caseplate_bg_web.jpg" \
             "_site/assets/dhiwagar/caseplate_base.png" \
+            "_site/assets/dhiwagar/caseplate_base_web.png" \
             "_site/assets/dhiwagar/avatar.jpg" \
             "_site/assets/dhiwagar/proj_bear360.jpg" \
+            "_site/assets/dhiwagar/proj_bear360_web.jpg" \
             "_site/assets/dhiwagar/proj_cookisa.jpg" \
-            "_site/assets/dhiwagar/proj_upcab.jpg"; do
+            "_site/assets/dhiwagar/proj_cookisa_web.jpg" \
+            "_site/assets/dhiwagar/proj_upcab.jpg" \
+            "_site/assets/dhiwagar/proj_upcab_web.jpg"; do
             test -s "$req" || { echo "Missing or empty build asset: $req"; exit 1; }
           done
           echo "Static site bundle built and verified successfully."

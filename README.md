@@ -8,7 +8,7 @@ Interactive 3D laptop-dive developer portfolio featuring:
   - **Cookisa AI** — Multilingual Voice-Enabled AI Cooking Assistant (`Python`, `FastAPI`)
   - **UP Partner App** — Ride-Hailing & Fleet Management (`React Native`, `Socket.IO`, `Adyen`)
   - **UP Cab / UP Driver** — Web Admin Operations Dashboard (`React.js`, `Socket.IO`, `Stripe`)
-- **Design & Product Architecture (10)** — Direct links to 10 interactive web & motion builds (`house-of-chikankari-redesign 1.html`, `ember-and-bun.html`, `bakery-tour.html`, `coconut-water.html`, `dubai-flying-taxi.html`, `medical.html`, `peanut-pasta.html`, `streetwear-drop-landing.html`, `waffle-layer-scroll.html`, `laptop-portfolio.html`)
+- **Design & Product Architecture (11)** — Direct links to 11 interactive web & motion builds (`house-of-chikankari-3d-walk (2).html`, `house-of-chikankari-redesign 1.html`, `ember-and-bun.html`, `bakery-tour.html`, `coconut-water.html`, `dubai-flying-taxi.html`, `medical.html`, `peanut-pasta.html`, `streetwear-drop-landing.html`, `waffle-layer-scroll.html`, `laptop-portfolio.html`)
 
 ## GitHub Pages Deployment
 
